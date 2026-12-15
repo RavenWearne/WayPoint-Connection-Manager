@@ -1,0 +1,488 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using RemoteViewing.WPF;
+
+namespace WayPoint.App;
+
+public partial class MainWindow
+{
+    private void ConnectSsh_Click(object sender, RoutedEventArgs e)
+    {
+        if (viewModel.Selected is not { IsFolder: false, Protocol: "SSH" } node) { WayPointMessageDialog.Show(this, "Select an SSH connection in the tree first.", "SSH session"); return; }
+        ShowSshConnection(node);
+    }
+    private void ShowSshConnection(ConnectionNode node, bool openInWindow = false)
+    {
+        string sourceWorkspaceIdentity = viewModel.WorkspaceIdentity;
+        var dialog = new Window { Title = "Secure SSH connection", Owner = this, Width = 450, Height = 500, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.CanResize };
+        dialog.SetResourceReference(BackgroundProperty, "PanelBrush");
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock { Text = $"Connect to {node.Host}", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,0,0,12) });
+        int? effectivePort = viewModel.GetEffectiveSettings(node.Id)?.Port ?? node.Port ?? 22;
+        var saved = ReadSavedCredential(node, effectivePort);
+        var user = new TextBox { Text = saved?.Username ?? viewModel.GetEffectiveSettings(node.Id)?.Username ?? node.Username, ToolTip = "SSH username" };
+        var password = new PasswordBox { Password = GetSqlStoredCredentials(node)?.Password ?? saved?.Password ?? "", Margin = new Thickness(0,8,0,0) };
+        var fingerprint = new TextBox { Text = node.HostKeyFingerprint, Margin = new Thickness(0,8,0,0), ToolTip = "SHA-256 host key fingerprint as uppercase hex" };
+        var port = new TextBox { Text = effectivePort.ToString(), Margin = new Thickness(0,8,0,0) };
+        var remember = new CheckBox { Content = "Remember securely in Windows Credential Manager", IsChecked = saved?.Password is not null, Visibility = viewModel.IsSqlWorkspace || viewModel.FindById(node.Id) is null ? Visibility.Collapsed : Visibility.Visible, Margin = new Thickness(0,8,0,0) };
+        panel.Children.Add(new TextBlock { Text = "Username" }); panel.Children.Add(user); panel.Children.Add(new TextBlock { Text = "Password", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(password); panel.Children.Add(new TextBlock { Text = "Verified SHA-256 host fingerprint", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(fingerprint); panel.Children.Add(new TextBlock { Text = "Port", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(port); panel.Children.Add(remember);
+        CancellationTokenSource? connectCancellation = null;
+        SshSession? pendingSession = null;
+        bool isConnecting = false;
+        bool cancelRequested = false;
+        var sshActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(22, 10, 22, 18) };
+        var cancelSsh = new Button { Content = "Cancel", MinWidth = 90, MinHeight = 34, Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
+        cancelSsh.Click += (_, _) =>
+        {
+            if (isConnecting && connectCancellation is not null)
+            {
+                cancelRequested = true;
+                cancelSsh.Content = "Cancelling…";
+                cancelSsh.IsEnabled = false;
+                connectCancellation.Cancel();
+            }
+            dialog.Close();
+        };
+        var connect = new Button { Content = "Connect", IsDefault = true, MinWidth = 100, MinHeight = 34, Style = (Style)FindResource("PrimaryButton") };
+        connect.Click += async (_,_) =>
+        {
+            if (!int.TryParse(port.Text, out int portNumber) || portNumber is < 1 or > 65535) { WayPointMessageDialog.Show(dialog,"Enter a valid port.","SSH connection"); return; }
+            connect.IsEnabled = false;
+            cancelSsh.Content = "Cancel connection";
+            isConnecting = true;
+            var attemptCancellation = connectCancellation = new CancellationTokenSource();
+            try
+            {
+                string sessionPassword = password.Password;
+                SshSession session = pendingSession = await SshSession.ConnectPasswordAsync(node.Host, portNumber, user.Text, sessionPassword, fingerprint.Text, viewModel.GetEffectiveSshOptions(node.Id) ?? node.SshOptions, attemptCancellation.Token);
+                password.Clear();
+                bool workspaceChanged = !viewModel.IsCurrentWorkspace(sourceWorkspaceIdentity);
+                if (!workspaceChanged && !SaveOrForgetCredential(node, portNumber, remember.IsChecked == true, user.Text, sessionPassword))
+                    WayPointMessageDialog.Show(dialog, "The SSH session connected, but the credential preference could not be saved.", "Credential storage", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (!workspaceChanged && !viewModel.IsSqlWorkspace && viewModel.FindById(node.Id) is not null && !string.Equals(node.HostKeyFingerprint, fingerprint.Text.Trim(), StringComparison.Ordinal))
+                {
+                    viewModel.Selected = viewModel.FindById(node.Id);
+                    viewModel.SetHostKeyFingerprint(fingerprint.Text);
+                }
+                if (openInWindow)
+                {
+                    var terminal = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        FontFamily = new FontFamily("Cascadia Code, Consolas"), Background = (Brush)FindResource("BackgroundBrush"), BorderThickness = new Thickness(0), Padding = new Thickness(18), Text = "Connected securely." };
+                    var input = new TextBox { Margin = new Thickness(12), ToolTip = "Type a command and press Enter" };
+                    var terminalBuffer = new TerminalOutputBuffer();
+                    terminalBuffer.Append(terminal.Text);
+                    var terminalPump = new TerminalOutputPump(text =>
+                    {
+                        terminalBuffer.Append(text);
+                        terminal.Text = terminalBuffer.Text;
+                        terminal.ScrollToEnd();
+                    }, Dispatcher);
+                    Action<string> outputHandler = terminalPump.Append;
+                    Action disconnectedHandler = () => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        terminalBuffer.Append("\r\n[SSH connection closed]\r\n");
+                        terminal.Text = terminalBuffer.Text;
+                        input.IsEnabled = false;
+                    }));
+                    var detachedCleanup = new DetachedSessionResourceCleanup(
+                        exception => DiagnosticLog.Write("Detached SSH session cleanup failed", exception),
+                        () => session.OutputReceived -= outputHandler,
+                        () => session.Disconnected -= disconnectedHandler,
+                        terminalPump.Dispose,
+                        session.Dispose);
+                    try
+                    {
+                        session.Disconnected += disconnectedHandler;
+                        session.OutputReceived += outputHandler;
+                        if (!session.IsConnected)
+                        {
+                            terminalBuffer.Append("\r\n[SSH connection closed]\r\n");
+                            terminal.Text = terminalBuffer.Text;
+                            input.IsEnabled = false;
+                        }
+                        var layout = new DockPanel();
+                        DockPanel.SetDock(input, Dock.Bottom);
+                        layout.Children.Add(input); layout.Children.Add(terminal);
+                        input.KeyDown += async (_, keyEvent) =>
+                        {
+                            if (keyEvent.Key != Key.Enter) return;
+                            keyEvent.Handled = true;
+                            string command = input.Text; input.Clear();
+                            try { await session.SendAsync(command + "\r"); }
+                            catch (Exception ex) { DiagnosticLog.Write("SSH input failed", ex); }
+                        };
+                        var window = CreateDetachedSessionWindow($"{node.Name} · {node.Host}", layout, node, sourceWorkspaceIdentity);
+                        window.Closed += (_, _) => detachedCleanup.Dispose();
+                        ShowDetachedSessionWindow(window);
+                    }
+                    catch
+                    {
+                        detachedCleanup.Dispose();
+                        pendingSession = null;
+                        throw;
+                    }
+                    pendingSession = null;
+                }
+                else { viewModel.AddSshSession(node, session, sourceWorkspaceIdentity); pendingSession = null; }
+                if (workspaceChanged)
+                    WayPointMessageDialog.Show(dialog, "The connection completed after the workspace changed. The session remains tied to its original workspace, and credential changes were skipped.", "Workspace changed", MessageBoxButton.OK, MessageBoxImage.Information);
+                isConnecting = false;
+                connect.IsEnabled = true;
+                cancelSsh.IsEnabled = true;
+                dialog.Close();
+            }
+            catch (Exception) when (attemptCancellation.IsCancellationRequested)
+            {
+                isConnecting = false;
+                connect.IsEnabled = true;
+                cancelSsh.IsEnabled = true;
+                password.Clear();
+                if (dialog.IsVisible) dialog.Close();
+            }
+            catch (Exception ex)
+            {
+                isConnecting = false;
+                string diagnosticReference = DiagnosticLog.Write("SSH connection failed", ex);
+                connect.IsEnabled = true;
+                cancelSsh.Content = "Cancel";
+                cancelSsh.IsEnabled = true;
+                string failureMessage = diagnosticReference.Length == 0
+                    ? "The SSH connection could not be established. Check network access, the credentials and the pinned host fingerprint."
+                    : $"The SSH connection could not be established. Check network access, the credentials and the pinned host fingerprint. A redacted diagnostic entry was saved locally (reference {diagnosticReference}).";
+                WayPointMessageDialog.Show(dialog, failureMessage, "SSH connection failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                pendingSession?.Dispose();
+                pendingSession = null;
+                attemptCancellation.Dispose();
+                if (ReferenceEquals(connectCancellation, attemptCancellation)) connectCancellation = null;
+            }
+        };
+        sshActions.Children.Add(cancelSsh); sshActions.Children.Add(connect);
+        dialog.Closing += (_, e) => { if (isConnecting && !cancelRequested) e.Cancel = true; };
+        dialog.Content = CreateScrollableDialogLayout(panel, sshActions);
+        dialog.Loaded += (_, _) => user.Focus();
+        ApplyDialogFrame(dialog); dialog.ShowDialog();
+    }
+    private void ShowVncConnection(ConnectionNode node, bool openInWindow = false)
+    {
+        string sourceWorkspaceIdentity = viewModel.WorkspaceIdentity;
+        int defaultPort = viewModel.GetEffectiveSettings(node.Id)?.Port ?? node.Port ?? 5900;
+        var saved = ReadSavedCredential(node, defaultPort);
+        string initialPassword = GetSqlStoredCredentials(node)?.Password ?? saved?.Password ?? "";
+        var dialog = new Window
+        {
+            Title = "Connect to VNC",
+            Owner = this,
+            Width = 540,
+            Height = 440,
+            MinWidth = 480,
+            MinHeight = 400,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize
+        };
+        dialog.SetResourceReference(BackgroundProperty, "PanelBrush");
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock { Text = $"Connect to {node.Name}", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
+        var warning = new Border { Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 12), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7) };
+        warning.SetResourceReference(BackgroundProperty, "AccentSoftBrush");
+        warning.SetResourceReference(BorderBrushProperty, "AccentBrush");
+        warning.Child = new TextBlock
+        {
+            Text = "VNC does not encrypt screen, input, or clipboard traffic. Classic VNC passwords are limited to eight characters and do not encrypt the session. Connect only across a trusted network or VPN.",
+            TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeights.Medium
+        };
+        panel.Children.Add(warning);
+        var host = NameControl(new TextBox { Text = node.Host }, "Host");
+        var port = NameControl(new TextBox { Text = defaultPort.ToString() }, "Port");
+        var password = NameControl(new PasswordBox { Password = initialPassword, MaxLength = 8 }, "VNC password (up to eight characters)");
+        var remember = new CheckBox
+        {
+            Content = "Remember securely in Windows Credential Manager",
+            IsChecked = saved?.Password is not null,
+            Visibility = viewModel.IsSqlWorkspace || viewModel.FindById(node.Id) is null ? Visibility.Collapsed : Visibility.Visible,
+            Margin = new Thickness(0, 8, 0, 0)
+        };
+        var acknowledge = NameControl(new CheckBox { Content = "I understand this VNC connection is unencrypted" }, "Unencrypted VNC acknowledgement");
+        panel.Children.Add(new TextBlock { Text = "Host" }); panel.Children.Add(host);
+        panel.Children.Add(new TextBlock { Text = "Port", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(port);
+        panel.Children.Add(new TextBlock { Text = "VNC password (optional)", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(password);
+        panel.Children.Add(remember);
+        panel.Children.Add(acknowledge);
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        result.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        panel.Children.Add(result);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(22, 10, 22, 18) };
+        CancellationTokenSource? attemptCancellation = null;
+        bool isConnecting = false, cancelRequested = false;
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90, MinHeight = 34, Margin = new Thickness(0, 0, 8, 0) };
+        cancel.Click += (_, _) =>
+        {
+            cancelRequested = true;
+            attemptCancellation?.Cancel();
+            dialog.Close();
+        };
+        var connect = new Button { Content = "Connect", IsDefault = true, MinWidth = 100, MinHeight = 34, Style = (Style)FindResource("PrimaryButton"), IsEnabled = false };
+        acknowledge.Checked += (_, _) => connect.IsEnabled = true;
+        acknowledge.Unchecked += (_, _) => connect.IsEnabled = false;
+        connect.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(host.Text) || !int.TryParse(port.Text, out int portNumber) || portNumber is < 1 or > 65535)
+            {
+                WayPointMessageDialog.Show(dialog, "Enter a VNC host and a port from 1 to 65535.", "VNC connection", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            isConnecting = true;
+            connect.IsEnabled = false;
+            cancel.Content = "Cancel connection";
+            result.Text = "Connecting to VNC…";
+            var cancellation = attemptCancellation = new CancellationTokenSource();
+            var vncControl = new VncControl
+            {
+                AllowInput = true,
+                AllowClipboardSharingFromServer = false,
+                AllowClipboardSharingToServer = false,
+                SizeMode = VncControlSizeMode.Zoom
+            };
+            var vncSession = new VncSession(vncControl.Client);
+            string sessionPassword = password.Password;
+            try
+            {
+                await vncSession.ConnectAsync(host.Text.Trim(), portNumber, sessionPassword, cancellation.Token);
+                password.Clear();
+                bool workspaceChanged = !viewModel.IsCurrentWorkspace(sourceWorkspaceIdentity);
+                if (!workspaceChanged && !SaveOrForgetCredential(node, portNumber, remember.IsChecked == true, "", sessionPassword))
+                    WayPointMessageDialog.Show(dialog, "The VNC session connected, but Credential Manager could not save the password preference.", "Credential storage", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (openInWindow)
+                {
+                    var window = CreateDetachedSessionWindow($"{node.Name} · {node.Host}", vncControl, node, sourceWorkspaceIdentity);
+                    window.Closed += (_, _) => vncSession.Dispose();
+                    ShowDetachedSessionWindow(window);
+                }
+                else viewModel.AddVncSession(node, vncSession, vncControl, sourceWorkspaceIdentity);
+                if (workspaceChanged)
+                    WayPointMessageDialog.Show(dialog, "The connection completed after the workspace changed. The session remains tied to its original workspace, and credential changes were skipped.", "Workspace changed", MessageBoxButton.OK, MessageBoxImage.Information);
+                isConnecting = false;
+                dialog.Close();
+            }
+            catch (Exception) when (cancellation.IsCancellationRequested)
+            {
+                vncSession.Dispose();
+                isConnecting = false;
+                password.Clear();
+                if (dialog.IsVisible) dialog.Close();
+            }
+            catch (Exception ex)
+            {
+                vncSession.Dispose();
+                isConnecting = false;
+                password.Clear();
+                cancel.Content = "Cancel";
+                cancel.IsEnabled = true;
+                connect.IsEnabled = acknowledge.IsChecked == true;
+                DiagnosticLog.Write("VNC connection failed", ex);
+                result.Text = "VNC connection failed. Check the host, port, password, and remote server configuration.";
+            }
+            finally
+            {
+                cancellation.Dispose();
+                if (ReferenceEquals(attemptCancellation, cancellation)) attemptCancellation = null;
+            }
+        };
+        actions.Children.Add(cancel); actions.Children.Add(connect);
+        dialog.Closing += (_, _) =>
+        {
+            if (isConnecting && !cancelRequested)
+            {
+                cancelRequested = true;
+                attemptCancellation?.Cancel();
+            }
+        };
+        dialog.Content = CreateScrollableDialogLayout(panel, actions);
+        dialog.Loaded += (_, _) => host.Focus();
+        ApplyDialogFrame(dialog); dialog.ShowDialog();
+    }
+
+    private void ShowTelnetConnection(ConnectionNode node, bool openInWindow = false)
+    {
+        string sourceWorkspaceIdentity = viewModel.WorkspaceIdentity;
+        int defaultPort = viewModel.GetEffectiveSettings(node.Id)?.Port ?? node.Port ?? 23;
+        var dialog = new Window
+        {
+            Title = "Unencrypted Telnet connection",
+            Owner = this,
+            Width = 500,
+            Height = 370,
+            MinWidth = 460,
+            MinHeight = 340,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize
+        };
+        dialog.SetResourceReference(BackgroundProperty, "PanelBrush");
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock { Text = $"Connect to {node.Name}", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
+        var warning = new Border { Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 12), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7) };
+        warning.SetResourceReference(BackgroundProperty, "AccentSoftBrush");
+        warning.SetResourceReference(BorderBrushProperty, "AccentBrush");
+        warning.Child = new TextBlock
+        {
+            Text = "Telnet does not encrypt traffic. Usernames, passwords, commands and server responses are sent in plaintext.",
+            TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeights.Medium
+        };
+        panel.Children.Add(warning);
+        var host = NameControl(new TextBox { Text = node.Host }, "Host");
+        var port = NameControl(new TextBox { Text = defaultPort.ToString() }, "Port");
+        var acknowledge = NameControl(new CheckBox { Content = "I understand this connection is unencrypted" }, "Unencrypted connection acknowledgement");
+        panel.Children.Add(new TextBlock { Text = "Host" }); panel.Children.Add(host);
+        panel.Children.Add(new TextBlock { Text = "Port", Margin = new Thickness(0, 10, 0, 0) }); panel.Children.Add(port);
+        panel.Children.Add(acknowledge);
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Foreground = (Brush)FindResource("MutedBrush") };
+        panel.Children.Add(result);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(22, 10, 22, 18) };
+        CancellationTokenSource? attemptCancellation = null;
+        bool isConnecting = false, cancelRequested = false;
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90, MinHeight = 34, Margin = new Thickness(0, 0, 8, 0) };
+        cancel.Click += (_, _) =>
+        {
+            if (isConnecting && attemptCancellation is not null)
+            {
+                cancelRequested = true;
+                attemptCancellation.Cancel();
+                cancel.Content = "Cancelling…";
+                cancel.IsEnabled = false;
+            }
+            dialog.Close();
+        };
+        var connect = new Button { Content = "Connect", IsDefault = true, MinWidth = 100, MinHeight = 34, Style = (Style)FindResource("PrimaryButton"), IsEnabled = false };
+        acknowledge.Checked += (_, _) => connect.IsEnabled = true;
+        acknowledge.Unchecked += (_, _) => connect.IsEnabled = false;
+        connect.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(host.Text) || !int.TryParse(port.Text, out int portNumber) || portNumber is < 1 or > 65535)
+            {
+                result.Text = "Enter a valid host and port.";
+                return;
+            }
+            connect.IsEnabled = false;
+            cancel.Content = "Cancel connection";
+            isConnecting = true;
+            var cts = attemptCancellation = new CancellationTokenSource();
+            try
+            {
+                result.Text = "Opening the Telnet connection…";
+                var telnet = await TelnetSession.ConnectAsync(host.Text.Trim(), portNumber, cts.Token);
+                if (cts.IsCancellationRequested || !dialog.IsVisible)
+                {
+                    telnet.Dispose();
+                    return;
+                }
+                if (openInWindow) ShowDetachedTelnetSession(node, host.Text.Trim(), portNumber, telnet, sourceWorkspaceIdentity);
+                else viewModel.AddTelnetSession(node, telnet, host.Text.Trim(), portNumber, sourceWorkspaceIdentity);
+                isConnecting = false;
+                dialog.Close();
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                isConnecting = false;
+                if (dialog.IsVisible) dialog.Close();
+            }
+            catch (Exception ex)
+            {
+                isConnecting = false;
+                DiagnosticLog.Write("Telnet connection failed", ex);
+                result.Text = "Could not open the Telnet connection. Check the host, port and network access.";
+                connect.IsEnabled = acknowledge.IsChecked == true;
+                cancel.Content = "Cancel";
+                cancel.IsEnabled = true;
+            }
+            finally
+            {
+                cts.Dispose();
+                if (ReferenceEquals(attemptCancellation, cts)) attemptCancellation = null;
+            }
+        };
+        actions.Children.Add(cancel); actions.Children.Add(connect);
+        dialog.Closing += (_, _) =>
+        {
+            if (isConnecting && !cancelRequested)
+            {
+                cancelRequested = true;
+                attemptCancellation?.Cancel();
+            }
+        };
+        dialog.Content = CreateScrollableDialogLayout(panel, actions);
+        dialog.Loaded += (_, _) => host.Focus();
+        ApplyDialogFrame(dialog);
+        dialog.ShowDialog();
+    }
+
+    private void ShowDetachedTelnetSession(ConnectionNode connection, string host, int port, TelnetSession telnet, string sourceWorkspaceIdentity)
+    {
+        TerminalOutputPump? outputPump = null;
+        Action<string>? outputHandler = null;
+        Action? disconnectedHandler = null;
+        var detachedCleanup = new DetachedSessionResourceCleanup(
+            exception => DiagnosticLog.Write("Detached Telnet session cleanup failed", exception),
+            () => { if (outputHandler is not null) telnet.OutputReceived -= outputHandler; },
+            () => { if (disconnectedHandler is not null) telnet.Disconnected -= disconnectedHandler; },
+            () => outputPump?.Dispose(),
+            telnet.Dispose);
+
+        try
+        {
+            var session = new ConnectionSession(connection.Name, "TELNET", host, connection.Id, sourceWorkspaceIdentity)
+            { LiveTelnetSession = telnet, TerminalOutput = $"Connected to {host}:{port}. Telnet traffic is unencrypted; do not enter sensitive information.\r\n" };
+            var buffer = new TerminalOutputBuffer();
+            buffer.Append(session.TerminalOutput);
+            var output = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontFamily = new FontFamily("Cascadia Code, Consolas"), Background = (Brush)FindResource("BackgroundBrush"), BorderThickness = new Thickness(0), Padding = new Thickness(18), Text = buffer.Text };
+            var input = new TextBox { Margin = new Thickness(12), ToolTip = "Type a line and press Enter", IsEnabled = telnet.IsConnected };
+            AutomationProperties.SetName(input, "Telnet terminal input");
+            outputPump = new TerminalOutputPump(text => { buffer.Append(text); output.Text = buffer.Text; output.ScrollToEnd(); }, Dispatcher);
+            outputHandler = outputPump.Append;
+            disconnectedHandler = () => Dispatcher.BeginInvoke(new Action(() => { buffer.Append("\r\n[Telnet connection closed]\r\n"); output.Text = buffer.Text; input.IsEnabled = false; }));
+            telnet.Disconnected += disconnectedHandler;
+            telnet.OutputReceived += outputHandler;
+            var layout = new DockPanel();
+            DockPanel.SetDock(input, Dock.Bottom);
+            layout.Children.Add(input); layout.Children.Add(output);
+            input.KeyDown += async (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
+                string line = input.Text; input.Clear();
+                try { await telnet.SendLineAsync(line); }
+                catch (Exception ex) { DiagnosticLog.Write("Telnet input failed", ex); }
+            };
+            var window = CreateDetachedSessionWindow($"{connection.Name} · {host}", layout, connection, sourceWorkspaceIdentity);
+            window.Closed += (_, _) => detachedCleanup.Dispose();
+            ShowDetachedSessionWindow(window);
+        }
+        catch
+        {
+            detachedCleanup.Dispose();
+            throw;
+        }
+    }
+
+    private async void TerminalInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox input || viewModel.SelectedTab is not ConnectionSession { IsLiveTerminal: true } session) return;
+        var command = input.Text; input.Clear(); e.Handled = true;
+        try { await viewModel.SendTerminalInputAsync(session, command); }
+        catch (Exception ex) { DiagnosticLog.Write(session.Protocol == "TELNET" ? "Telnet input failed" : "SSH input failed", ex); WayPointMessageDialog.Show(this, "The terminal input could not be sent. The session may have closed.", "Terminal session", MessageBoxButton.OK, MessageBoxImage.Information); }
+    }
+
+}

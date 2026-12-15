@@ -1,0 +1,23 @@
+# .NET build outputs
+**/bin/
+**/obj/
+.vs/
+.vscode/
+*.user
+*.suo
+TestResults/
+artifacts/
+**/.verification/
+/TestRuns/
+/.local-review/
+src/WayPoint.App/.local-review/
+# WPF's transient project generated beside the app project during XAML builds.
+/src/WayPoint.App/*_wpftmp.csproj
+# Local settings and secrets
+.env
+.env.*
+appsettings.Development.json
+*.pfx
+*.p12
+# User-provided SQL database exports may contain connection metadata and credentials.
+/Database/*.bacpac

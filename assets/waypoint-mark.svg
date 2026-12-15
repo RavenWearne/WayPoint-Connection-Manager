@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="WayPoint mark">
+  <defs>
+    <linearGradient id="waypoint-blue" x1="9" y1="8" x2="56" y2="57" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#31DCF5"/>
+      <stop offset=".48" stop-color="#258EED"/>
+      <stop offset="1" stop-color="#365FF5"/>
+    </linearGradient>
+    <linearGradient id="waypoint-glass" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#162C48"/>
+      <stop offset="1" stop-color="#0D192B"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#waypoint-glass)" stroke="#52708F" stroke-opacity=".65" stroke-width="1.2" d="M15 4h34a11 11 0 0 1 11 11v34a11 11 0 0 1-11 11H15A11 11 0 0 1 4 49V15A11 11 0 0 1 15 4Z"/>
+  <path fill="none" stroke="url(#waypoint-blue)" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round" d="m15 18 8 28 9-21 9 21 8-28"/>
+  <path fill="none" stroke="#DDFBFF" stroke-opacity=".52" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" d="m15.5 18.5 7.7 26.6 8.5-19.4"/>
+</svg>

@@ -1,0 +1,1 @@
+Upstream: https://github.com/lemutec/RemoteViewing, commit ba1c44e4eca1b2dfceb7792cc0668a34ee8ef468. Modified VncClient.ThreadMain to handle InvalidOperationException during intentional close. Build targets .NET 10 only.

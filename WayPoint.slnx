@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WayPoint.App/WayPoint.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WayPoint.SmokeTests/WayPoint.SmokeTests.csproj" />
+    <Project Path="tests/WayPoint.SqlIntegrationTests/WayPoint.SqlIntegrationTests.csproj" />
+    <Project Path="tests/WayPoint.SqlCiTests/WayPoint.SqlCiTests.csproj" />
+  </Folder>
+  <Folder Name="/third_party/">
+    <Project Path="third_party/RemoteViewing/RemoteViewing.csproj" />
+  </Folder>
+</Solution>

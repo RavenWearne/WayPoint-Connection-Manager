@@ -1,0 +1,393 @@
+<Window x:Class="WayPoint.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:local="clr-namespace:WayPoint.App"
+        Title="WayPoint Connection Manager" Icon="Assets/waypoint.ico" Width="1320" Height="800"
+        MinWidth="780" MinHeight="500" Background="{DynamicResource BackgroundBrush}"
+        FontFamily="Segoe UI Variable, Segoe UI" FontSize="13" WindowStyle="None" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen" PreviewKeyDown="Window_KeyDown">
+    <Window.TaskbarItemInfo>
+        <shell:TaskbarItemInfo Description="WayPoint Connection Manager" />
+    </Window.TaskbarItemInfo>
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="10" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanVisibility" />
+        <HierarchicalDataTemplate DataType="{x:Type local:ConnectionNode}" ItemsSource="{Binding Children}">
+            <Grid MinHeight="24">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="27" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Path x:Name="ProtocolGlyph" Grid.Column="0" Width="17" Height="17" Margin="1,0,9,0" Stretch="Uniform" Fill="Transparent"
+                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      Data="M1,5 L7,5 L9,3 L17,3 Q19,3 19,5 L19,15 Q19,17 17,17 L2,17 Q1,17 1,15 Z" />
+                <Border x:Name="ProtocolBadge" Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="5,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Protocol}" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                </Border>
+                <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MinWidth="0" />
+            </Grid>
+            <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Protocol}" Value="Folder"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M1,6 L7,6 L9,4 L17,4 Q19,4 19,6 L19,15 Q19,17 17,17 L2,17 Q1,17 1,15 Z" /><Setter TargetName="ProtocolGlyph" Property="Fill" Value="{DynamicResource AccentSoftBrush}" /><Setter TargetName="ProtocolBadge" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M1,6 L7,6 L9,4 L17,4 Q19,4 19,6 L19,8 L5,8 L3,16 L18,16 L20,7 L6,7 L4,6 Z" /></DataTrigger>
+                <DataTrigger Binding="{Binding Protocol}" Value="RDP"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M2,2 L18,2 L18,13 L2,13 Z M10,13 L10,17 M6,17 L14,17" /></DataTrigger>
+                <DataTrigger Binding="{Binding Protocol}" Value="SSH"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M4,3 L9,8 L4,13 M10,14 L17,14" /></DataTrigger>
+                <DataTrigger Binding="{Binding Protocol}" Value="HTTPS"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M10,1 A9,9 0 1 0 10,19 A9,9 0 1 0 10,1 M1,10 L19,10 M10,1 C5,6 5,14 10,19 M10,1 C15,6 15,14 10,19" /></DataTrigger>
+                <DataTrigger Binding="{Binding Protocol}" Value="HTTP"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M10,1 A9,9 0 1 0 10,19 A9,9 0 1 0 10,1 M1,10 L19,10 M10,1 C5,6 5,14 10,19 M10,1 C15,6 15,14 10,19" /></DataTrigger>
+                <DataTrigger Binding="{Binding Protocol}" Value="VNC"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M1,3 L13,3 L13,12 L1,12 Z M5,12 L5,15 M3,15 L7,15 M10,7 L19,7 L19,16 L10,16 M14,16 L14,18 M12,18 L16,18" /></DataTrigger>
+                <DataTrigger Binding="{Binding Protocol}" Value="Telnet"><Setter TargetName="ProtocolGlyph" Property="Data" Value="M4,3 L9,8 L4,13 M10,14 L17,14" /></DataTrigger>
+            </HierarchicalDataTemplate.Triggers>
+        </HierarchicalDataTemplate>
+    </Window.Resources>
+    <Window.InputBindings />
+    <Grid UseLayoutRounding="True" SnapsToDevicePixels="True">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleBarRow" Height="48" />
+            <RowDefinition x:Name="MenuRow" Height="30" />
+            <RowDefinition x:Name="ToolbarRow" Height="54" />
+            <RowDefinition Height="*" />
+            <RowDefinition x:Name="StatusBarRow" Height="30" />
+        </Grid.RowDefinitions>
+
+        <!-- Brand strip -->
+        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <DockPanel VerticalAlignment="Center" LastChildFill="False">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Content="—" Click="WindowMinimize_Click" Style="{StaticResource QuietButton}" Padding="14,4" AutomationProperties.Name="Minimize window" />
+                    <Button Content="□" Click="WindowMaximize_Click" Style="{StaticResource QuietButton}" Padding="12,4" AutomationProperties.Name="Maximize or restore window" />
+                    <Button x:Name="WindowCloseButton" Content="×" Click="WindowClose_Click" Style="{StaticResource QuietButton}" Padding="14,4" AutomationProperties.Name="Close window" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Width="30" Height="30" Stretch="Uniform" Margin="0,0,11,0"
+                          Data="M2,5 L8,25 L15,11 L22,25 L29,5" Fill="Transparent" StrokeThickness="4.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                        <Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FF31DCF5" Offset="0" /><GradientStop Color="#FF258EED" Offset="0.52" /><GradientStop Color="#FF365FF5" Offset="1" /></LinearGradientBrush></Path.Stroke>
+                    </Path>
+                    <TextBlock Text="WayPoint Connection Manager" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,0">
+            <Menu x:Name="AppMenuBar" VerticalAlignment="Center" Background="Transparent">
+                <MenuItem Header="_File">
+                    <MenuItem x:Name="NewConnectionMenuItem" Header="New connection…" InputGestureText="Ctrl+N" Click="NewConnection_Click" />
+                    <MenuItem x:Name="NewFolderMenuItem" Header="New folder…" InputGestureText="Ctrl+Shift+N" Click="NewFolder_Click" />
+                    <MenuItem x:Name="NewConnectionFromTemplateMenuItem" Header="New connection from template…" Click="ChooseTemplate_Click" />
+                    <Separator />
+                    <MenuItem x:Name="ImportConnectionsMenuItem" Header="Import connections…" Click="Import_Click" />
+                    <MenuItem x:Name="ExportConnectionsMenuItem" Header="Export connections…" Click="Export_Click" />
+                    <MenuItem x:Name="SwitchWorkspaceMenuItem" Header="Switch workspace…" Click="SwitchWorkspace_Click" />
+                    <MenuItem x:Name="UndoDeleteMenuItem" Header="Undo delete" Click="Restore_Click" />
+                    <Separator />
+                    <MenuItem Header="Exit" Click="WindowClose_Click" />
+                </MenuItem>
+                <MenuItem Header="_View">
+                    <MenuItem Header="All connections" Click="ShowAll_Click" />
+                    <MenuItem x:Name="ShowFavoritesMenuItem" Header="Favorites" Click="ShowFavorites_Click" />
+                    <MenuItem x:Name="ShowRecentMenuItem" Header="Recently used" Click="ShowRecent_Click" />
+                    <MenuItem Header="Active sessions" Click="ActiveSessions_Click" />
+                    <MenuItem x:Name="RecycleBinMenuItem" Header="Recycle bin" Click="RecycleBin_Click" />
+                    <MenuItem x:Name="ActivityHistoryMenuItem" Header="Activity history" Click="Activity_Click" />
+                    <Separator />
+                    <MenuItem Header="Toggle connection tree" Click="Panel_Click" />
+                    <MenuItem x:Name="ShowToolbarMenuItem" Header="Show toolbar" IsCheckable="True" IsChecked="True" Click="ToolbarVisibility_Click" />
+                    <MenuItem x:Name="ShowStatusBarMenuItem" Header="Show status bar" IsCheckable="True" IsChecked="True" Click="StatusBarVisibility_Click" />
+                    <MenuItem Header="Fullscreen  F11" Click="Fullscreen_Click" />
+                    <MenuItem Header="Reset layout" Click="ResetLayout_Click" />
+                </MenuItem>
+                <MenuItem Header="_Tools">
+                    <MenuItem Header="Remote Desktop environment check…" Click="RdpEnvironmentDiagnostics_Click" />
+                </MenuItem>
+                <MenuItem Header="_Help">
+                    <MenuItem Header="Documentation" Click="Documentation_Click" />
+                    <MenuItem Header="About WayPoint" Click="About_Click" />
+                    <MenuItem Header="Keyboard shortcuts" Click="Shortcuts_Click" />
+                    <MenuItem Header="View logs" Click="ViewLogs_Click" />
+                </MenuItem>
+            </Menu>
+        </Border>
+
+        <!-- Compact command shelf; horizontal scrolling keeps it useful on narrow windows. -->
+        <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Click="Settings_Click" Style="{StaticResource QuietButton}" ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" /><TextBlock Text="Settings" /></StackPanel>
+                </Button>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="NewConnectionToolbarButton" Click="NewConnectionMenu_Click" Style="{StaticResource QuietButton}" ToolTip="New connection options" AutomationProperties.Name="New connection options">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock Text="New connection" /><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,1,0,0" /></StackPanel>
+                        </Button>
+                        <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+                        <Button x:Name="NewFolderToolbarButton" Click="NewFolder_Click" Style="{StaticResource QuietButton}" ToolTip="New folder" AutomationProperties.Name="New folder">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" FontSize="16" Margin="0,0,8,0" /><TextBlock Text="New folder" /></StackPanel>
+                        </Button>
+                        <Button Click="RefreshConnections_Click" Style="{StaticResource QuietButton}" ToolTip="Refresh connections" AutomationProperties.Name="Refresh connections">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="17" />
+                        </Button>
+                        <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+                        <Border x:Name="SearchField" Width="300" VerticalAlignment="Center" Margin="6,0" Background="{DynamicResource RaisedBrush}" BorderThickness="1" CornerRadius="6">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=SearchBox}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="32" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="SearchBox" Grid.Column="0" AutomationProperties.Name="Search connections" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Left" ToolTip="Search connections · Ctrl+F" Background="Transparent" BorderThickness="0" Padding="10,6,4,6" MinHeight="34" />
+                                <TextBlock Grid.Column="0" Text="Search connections…" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Search}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=SearchBox}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="1" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            </Grid>
+                        </Border>
+                        <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+                        <Button x:Name="QuickConnectToolbarButton" Click="QuickConnect_Click" Style="{StaticResource QuietButton}" ToolTip="Quick Connect" AutomationProperties.Name="Quick Connect">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock Text="Quick Connect" /></StackPanel>
+                        </Button>
+                        <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+                        <Button x:Name="FavoritesToolbarButton" Click="FavoritesMenu_Click" Style="{StaticResource QuietButton}" ToolTip="Favorite connections" AutomationProperties.Name="Favorites">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock Text="Favorites" /><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,1,0,0" /></StackPanel>
+                        </Button>
+                        <Button x:Name="RecentToolbarButton" Click="RecentMenu_Click" Style="{StaticResource QuietButton}" ToolTip="Recent connections" AutomationProperties.Name="Recent connections">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock Text="Recent" /><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,1,0,0" /></StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Main workspace -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TreeColumn" Width="300" MinWidth="0" />
+                <ColumnDefinition x:Name="TreeSplitterColumn" Width="5" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Background="{DynamicResource PanelBrush}" Padding="15,15,12,12" Margin="9,9,0,9" CornerRadius="10" SnapsToDevicePixels="True"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Effect="{DynamicResource PanelShadow}" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <DockPanel LastChildFill="True" VerticalAlignment="Center" MinHeight="22">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="19" Height="19" Margin="0,0,9,0" Stretch="Uniform" Fill="Transparent"
+                                  Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Data="M10,3 L10,8 M5,14 L8,11 M15,14 L12,11 M10,8 L4,11 M10,8 L16,11 M3,12 A2,2 0 1 0 3,16 A2,2 0 1 0 3,12 M8,1 A2,2 0 1 0 8,5 A2,2 0 1 0 8,1 M14,12 A2,2 0 1 0 14,16 A2,2 0 1 0 14,12" />
+                            <TextBlock Text="{Binding TreeHeading}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button x:Name="TreeFilterButton" Click="TreeFilterButton_Click" Style="{StaticResource QuietButton}" Padding="5,3" MinHeight="26" ToolTip="Filter connections" AutomationProperties.Name="Filter connections">
+                                <TextBlock Text="&#xE71C;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource MutedBrush}" />
+                            </Button>
+                            <Button x:Name="TreeMoreButton" Click="TreeMoreButton_Click" Style="{StaticResource QuietButton}" Padding="5,3" MinHeight="26" ToolTip="Connection tree actions" AutomationProperties.Name="Connection tree actions">
+                                <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource MutedBrush}" />
+                            </Button>
+                        </StackPanel>
+                    </DockPanel>
+                    <TreeView x:Name="ConnectionTree" AutomationProperties.Name="Connections" AutomationProperties.HelpText="Browse, search, and organize saved connections and folders." ItemsSource="{Binding FilteredRoots}" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                              SelectedItemChanged="Tree_SelectionChanged" MouseDoubleClick="Tree_DoubleClick" PreviewMouseRightButtonDown="Tree_RightClick" KeyDown="Tree_KeyDown"
+                              AllowDrop="True" PreviewMouseMove="Tree_PreviewMouseMove" DragOver="Tree_DragOver" DragLeave="Tree_DragLeave" Drop="Tree_Drop"
+                              VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                <Setter Property="ToolTip" Value="{Binding Name}" />
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ContextMenu>
+                            <ContextMenu Opened="ConnectionMenu_Opened" />
+                        </TreeView.ContextMenu>
+                    </TreeView>
+                    <Canvas x:Name="TreeDropOverlay" Grid.Row="1" ClipToBounds="True" IsHitTestVisible="False" Panel.ZIndex="2">
+                        <Border x:Name="TreeInsertionIndicator" Height="3" CornerRadius="1.5" Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                    </Canvas>
+                    <Border x:Name="TreeRootDropHint" Grid.Row="1" Height="27" VerticalAlignment="Bottom" Margin="4,0,4,4" Padding="8,3"
+                            Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,1,0,0"
+                            Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="3">
+                        <TextBlock Text="Release to move to the top level" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="2" Text="Double-click a connection to open it" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="2,10,0,0" />
+                </Grid>
+            </Border>
+
+            <!-- Keep a closing RDP ActiveX host alive until its asynchronous disconnect completes. -->
+            <Canvas x:Name="RdpParkingLot" Grid.Column="2" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Visibility="Hidden" IsHitTestVisible="False" Panel.ZIndex="-1" />
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" DragCompleted="TreeSplitter_DragCompleted"
+                          Focusable="True" IsTabStop="True" AutomationProperties.Name="Resize connections panel"
+                          AutomationProperties.HelpText="Use the arrow keys or drag left or right to resize the connections panel." />
+
+            <Border Grid.Column="2" Background="{DynamicResource WorkspaceBrush}" Margin="8,9" CornerRadius="10" SnapsToDevicePixels="True"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Effect="{DynamicResource PanelShadow}" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <TabControl x:Name="SessionTabs" AutomationProperties.Name="Remote sessions" Grid.Row="0" ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedTab}"
+                                Background="Transparent" BorderThickness="0" Padding="0" ContextMenuOpening="SessionTab_ContextMenuOpening">
+                        <TabControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path x:Name="SessionProtocolGlyph" Width="14" Height="14" Margin="0,0,8,0" Stretch="Uniform"
+                                          Fill="Transparent" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.35"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Data="M2,3 L18,3 L18,14 L2,14 Z M10,14 L10,17 M6,17 L14,17"
+                                          ToolTip="{Binding Protocol}" AutomationProperties.Name="{Binding Protocol}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <Button Content="×" ToolTip="Close session" AutomationProperties.Name="{Binding Name, StringFormat='Close session for {0}'}" Style="{StaticResource QuietButton}" Padding="5,0" Margin="6,0,0,0"
+                                            Click="SessionClose_Click" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Protocol}" Value="SSH">
+                                        <Setter TargetName="SessionProtocolGlyph" Property="Data" Value="M3,3 L9,9 L3,15 M10,15 L17,15" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Protocol}" Value="SSH2">
+                                        <Setter TargetName="SessionProtocolGlyph" Property="Data" Value="M3,3 L9,9 L3,15 M10,15 L17,15" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Protocol}" Value="HTTP">
+                                        <Setter TargetName="SessionProtocolGlyph" Property="Data" Value="M10,1 A9,9 0 1 0 10,19 A9,9 0 1 0 10,1 M1,10 L19,10 M10,1 C5,6 5,14 10,19 M10,1 C15,6 15,14 10,19" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Protocol}" Value="HTTPS">
+                                        <Setter TargetName="SessionProtocolGlyph" Property="Data" Value="M10,1 A9,9 0 1 0 10,19 A9,9 0 1 0 10,1 M1,10 L19,10 M10,1 C5,6 5,14 10,19 M10,1 C15,6 15,14 10,19" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Protocol}" Value="VNC">
+                                        <Setter TargetName="SessionProtocolGlyph" Property="Data" Value="M1,3 L13,3 L13,12 L1,12 Z M5,12 L5,15 M3,15 L7,15 M10,7 L19,7 L19,16 L10,16 M14,16 L14,18 M12,18 L16,18" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Protocol}" Value="TELNET">
+                                        <Setter TargetName="SessionProtocolGlyph" Property="Data" Value="M3,3 L9,9 L3,15 M10,15 L17,15" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </TabControl.ItemTemplate>
+                        <TabControl.ContentTemplate>
+                            <DataTemplate>
+                                <Grid Background="{DynamicResource WorkspaceBrush}">
+                                    <Grid IsHitTestVisible="False">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="58*" />
+                                            <RowDefinition Height="42*" />
+                                        </Grid.RowDefinitions>
+                                        <Path Grid.Row="1" Data="M0,210 C230,170 380,230 580,170 C760,115 900,92 1000,72 L1000,250 L0,250 Z"
+                                              Stretch="Fill" Fill="{DynamicResource AccentSoftBrush}" Opacity="0.58">
+                                            <Path.OpacityMask>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#00FFFFFF" Offset="0" />
+                                                    <GradientStop Color="#BFFFFFFF" Offset="0.7" />
+                                                    <GradientStop Color="#FFFFFFFF" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Path.OpacityMask>
+                                        </Path>
+                                    </Grid>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Visible" /><Style.Triggers><DataTrigger Binding="{Binding HasTerminalSession}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger><DataTrigger Binding="{Binding IsLiveRdp}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger><DataTrigger Binding="{Binding IsLiveVnc}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                        <TextBlock Text="{Binding Name}" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding Host}" Margin="0,10,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                                        <TextBlock Text="{Binding SessionStatus}" Margin="0,14,0,0" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                    <ContentControl Content="{Binding NativeView}" Visibility="{Binding IsLiveRdp, Converter={StaticResource BooleanVisibility}}" />
+                                    <ContentControl Content="{Binding NativeView}" Visibility="{Binding IsLiveVnc, Converter={StaticResource BooleanVisibility}}" />
+                                    <Border Visibility="{Binding IsPreparingRdp, Converter={StaticResource BooleanVisibility}}" Background="{DynamicResource PanelBrush}" Opacity="0.97"
+                                            AutomationProperties.Name="Preparing remote desktop" AutomationProperties.LiveSetting="Polite">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+                                            <TextBlock Text="Preparing remote desktop" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <ProgressBar IsIndeterminate="True" Height="3" Width="148" Margin="0,14,0,0" Style="{StaticResource WayPointIndeterminateProgress}" AutomationProperties.Name="Remote desktop connection progress" />
+                                            <TextBlock Text="{Binding RdpPreparationMessage}" Margin="0,10,0,0" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+                                            <TextBlock Text="Close this tab to cancel." Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid Visibility="{Binding HasTerminalSession, Converter={StaticResource BooleanVisibility}}">
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                        <Border Grid.Row="0" Padding="14,7" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                                                Visibility="{Binding IsTerminalDisconnected, Converter={StaticResource BooleanVisibility}}">
+                                            <TextBlock Text="{Binding TerminalDisconnectedText}" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
+                                        </Border>
+                                        <TextBox Grid.Row="1" Text="{Binding TerminalOutput}" AutomationProperties.Name="Terminal output" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                                 FontFamily="Cascadia Code, Consolas" Background="{DynamicResource BackgroundBrush}" BorderThickness="0" Padding="18" />
+                                        <TextBox x:Name="TerminalInput" Grid.Row="2" KeyDown="TerminalInput_KeyDown" IsEnabled="{Binding IsLiveTerminal}" AutomationProperties.Name="Terminal input" ToolTip="Type a line and press Enter" Margin="12" />
+                                    </Grid>
+                                </Grid>
+                            </DataTemplate>
+                        </TabControl.ContentTemplate>
+                    </TabControl>
+                    <StackPanel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding Sessions.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <Grid Width="132" Height="116" HorizontalAlignment="Center" Margin="0,0,0,16">
+                            <Ellipse Width="130" Height="110" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#483778F2" Offset="0" /><GradientStop Color="#173778F2" Offset="0.56" /><GradientStop Color="#003778F2" Offset="1" /></RadialGradientBrush></Ellipse.Fill>
+                            </Ellipse>
+                            <Border Width="91" Height="76" CornerRadius="13" Background="#C31A3150" BorderBrush="#77518AB7" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0" Effect="{DynamicResource PanelShadow}" SnapsToDevicePixels="True" />
+                            <Border Width="105" Height="84" CornerRadius="13" Background="#EF1B2D46" BorderBrush="#9953A5D8" BorderThickness="1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Effect="{DynamicResource PanelShadow}" SnapsToDevicePixels="True" ClipToBounds="True">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,9,0,0">
+                                        <Ellipse Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Margin="0,0,4,0" />
+                                        <Ellipse Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Margin="0,0,4,0" />
+                                        <Ellipse Width="5" Height="5" Fill="{DynamicResource AccentBrush}" />
+                                    </StackPanel>
+                                    <Path Data="M25,29 L80,29 L80,58 L25,58 Z M52.5,58 L52.5,66 M42,66 L63,66" Stroke="#FFD0E7F8" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,7,0,0" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="Ready for a session" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="Double-click a connection in the tree to start a session,&#x0a;or select an existing session tab." Foreground="{DynamicResource MutedBrush}" Margin="0,9,0,18" HorizontalAlignment="Center" TextAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+        </Grid>
+
+        <Border Grid.Row="4" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,0">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="Connections in the current tree">
+                    <Path Width="16" Height="16" Margin="0,0,7,0" Stretch="Uniform" Fill="Transparent"
+                          Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Data="M2,2 L18,2 L18,13 L2,13 Z M10,13 L10,17 M6,17 L14,17" />
+                    <TextBlock Text="{Binding ConnectionCount}" ToolTip="Connections in the current tree"
+                               AutomationProperties.Name="{Binding ConnectionCount}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0" ToolTip="Active remote sessions">
+                    <Path Width="16" Height="16" Margin="0,0,7,0" Stretch="Uniform" Fill="Transparent"
+                          Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Data="M3,2 L15,2 L15,5 M5,5 L18,5 L18,18 L5,18 Z M8,8 L15,8 M8,11 L15,11" />
+                    <TextBlock Text="{Binding SessionCount}" ToolTip="Active remote sessions"
+                               AutomationProperties.Name="{Binding SessionCount}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel x:Name="DatabaseConnectionStatus" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="SQL database connected.">
+                    <Ellipse x:Name="DatabaseConnectionStatusDot" Width="7" Height="7" Fill="{DynamicResource MutedBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="DatabaseConnectionStatusText" Text="SQL DB Connected" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="ShutdownOverlay" Grid.RowSpan="5" Panel.ZIndex="100" Visibility="Collapsed"
+                Background="#B8101725" IsHitTestVisible="True">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="26,20"
+                    CornerRadius="14" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ProgressBar Width="30" Height="4" IsIndeterminate="True" Margin="0,0,14,0"
+                                 VerticalAlignment="Center" Style="{DynamicResource WayPointIndeterminateProgress}" />
+                    <TextBlock Text="Disconnecting sessions before closing&#x2026;" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" />
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</Window>
