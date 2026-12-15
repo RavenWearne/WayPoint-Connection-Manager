@@ -16,8 +16,6 @@ $zipPath = Join-Path $projectRoot "artifacts\WayPoint-$version$labelSuffix-win-x
 if ((Test-Path -LiteralPath $outputDirectory) -or (Test-Path -LiteralPath $zipPath)) { throw 'This version is already packaged. Choose a new version rather than overwrite a distributed release.' }
 dotnet publish $projectPath -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o $outputDirectory
 if ($LASTEXITCODE -ne 0) { throw 'Portable publish failed.' }
-Copy-Item -LiteralPath (Join-Path $projectRoot 'SQL_MULTI_USER_TEST_GUIDE.md') -Destination $outputDirectory
-Copy-Item -LiteralPath (Join-Path $projectRoot 'WINDOWS_VALIDATION_GUIDE.md') -Destination $outputDirectory
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md') -Destination $outputDirectory
 $appAssetsPath = Join-Path $projectRoot 'src\WayPoint.App\obj\project.assets.json'
 $appLockPath = Join-Path $projectRoot 'src\WayPoint.App\packages.lock.json'
@@ -30,7 +28,7 @@ $packageFolders = @($appAssets.packageFolders.PSObject.Properties | ForEach-Obje
 $sniLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "microsoft.data.sqlclient.sni.runtime\$sniPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (-not $sniLicenseSource) { throw "The license file for Microsoft.Data.SqlClient.SNI.runtime $sniPackageVersion was not found in the restored NuGet package cache." }
 Copy-Item -LiteralPath $sniLicenseSource -Destination (Join-Path $outputDirectory 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
-$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'SQL_MULTI_USER_TEST_GUIDE.md', 'WINDOWS_VALIDATION_GUIDE.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
+$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
 $unexpected = @(Get-ChildItem -LiteralPath $outputDirectory -Force | Where-Object { $_.PSIsContainer -or $_.Name -notin $allowed })
 if ($unexpected.Count -gt 0) { throw 'Unexpected publish files; package was not created.' }
 foreach ($document in Get-ChildItem -LiteralPath $outputDirectory -Filter '*.md' -File) {

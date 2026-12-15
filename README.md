@@ -1,50 +1,56 @@
 # WayPoint Connection Manager
 
-WayPoint Connection Manager is a Windows desktop connection manager built with WPF and .NET 10. It provides a local hierarchical connection workspace, embedded RDP, SSH, VNC and Telnet sessions, and a SQL Server workspace for supported mRemoteNG connections.
+Manage remote connections in one Windows desktop application. Organize servers in folders, open sessions in tabs, and work locally or through a shared SQL Server database. Migrate an existing mRemoteNG database to WayPoint when you are ready to switch.
 
-## Build and launch
+## Download
 
-Build on 64-bit Windows with the .NET 10 SDK pinned in `global.json`, the Windows Remote Desktop ActiveX control (`%WINDIR%\System32\mstscax.dll`), and the Windows SDK **.NET Framework 4.8 tools** component that supplies x64 `AxImp.exe`. WayPoint regenerates its ActiveX interop wrappers during build, so the wrappers are produced from the installed Windows control instead of relying on an unverified checked-in binary. Close any running WayPoint instances, then run:
+Get [WayPoint Connection Manager 0.1.34](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.34).
 
-```powershell
-dotnet build WayPoint.slnx -c Release
-& .\src\WayPoint.App\bin\Release\net10.0-windows\WayPoint.ConnectionManager.exe
-dotnet run --project tests/WayPoint.SmokeTests/WayPoint.SmokeTests.csproj
-```
+| Package | Getting started |
+| --- | --- |
+| Windows x64 installer | Install for your Windows account and launch from the Start menu. |
+| Windows x64 portable ZIP | Extract and run WayPoint.ConnectionManager.exe. |
+| Source ZIP | Build or inspect the application, tests and build tools. |
 
-Open `WayPoint.slnx` in Visual Studio to load the application and smoke-test projects together.
+Windows packages include the .NET runtime. SHA-256 sidecars accompany the downloads. The installer is unsigned; Windows may show an unknown-publisher warning.
 
-The solution projects use checked-in NuGet lock files. A normal developer restore can update a lock file when package references change; review and commit that change with the corresponding dependency update. CI restores in locked mode and fails when the committed dependency graph is out of date.
+## Features
 
-On Windows, a running WayPoint process locks its executable and can prevent Release output from being refreshed. Close it before rebuilding, then launch the executable above.
+- Embedded RDP, SSH, VNC and Telnet sessions; web connections open in your browser.
+- Nested folders, drag and drop, search, favorites, recents and notes.
+- Shared SQL connections with create, edit, move, archive, delete and restore.
+- Automatic tree updates every 10 seconds, preserving search, selection and expanded folders.
+- RDP gateway, redirection, clipboard, resizing and an option to open across all monitors.
+- Templates, inherited folder defaults, light/dark/system themes, encrypted local storage and backup/recovery.
+- Optional saved credentials through Windows Credential Manager.
 
-## SQL/mRemoteNG workspace
+## SQL workspace
 
-Open **Settings > Database** and enter the SQL Server instance and database. **Test Connection** verifies login and TLS. **Connect to DB** identifies the schema and loads supported mRemoteNG records. WayPoint asks before it initializes an empty database or adds its safeguards to a compatible mRemoteNG database. Other or partial databases are left unchanged. Once the safeguards are present and the SQL user has the required permissions, WayPoint supports targeted create, edit, move, delete, archive and restore operations. The status bar shows connection and session counts on the left and **SQL DB Connected** with a green indicator while the SQL tree is active. Use **File > Switch workspace** to return to your saved local connections. SQL passwords can optionally be saved in the current Windows user's Credential Manager.
+Share a connection tree through SQL Server. WayPoint can initialize an empty database or upgrade a supported existing mRemoteNG database.
 
-For a pilot, enter the server and database for your own isolated test copy in **Settings > Database**. This portable package contains no database endpoint, profile, or credentials.
+1. Back up the database and validate the upgrade on a restored copy first.
+2. Stop all mRemoteNG clients using the database.
+3. Open **Settings > Database**, enter the server, database and authentication details, and select **Test Connection**.
+4. Select **Connect to DB**. Confirm initialization for an empty database, or **Prepare DB for WayPoint** for a supported mRemoteNG database.
+5. After preparation, users with the required SQL permissions can create, edit, move, delete, archive and restore connections.
+
+**This is a one-way migration. Once upgraded, the database must no longer be used with mRemoteNG.** WayPoint adds its own schema, write procedures, change tracking and credential format. To return to mRemoteNG, restore the database backup from before migration.
+
+Multiple WayPoint users can share the upgraded database. Clients check for changes every 10 seconds. Transactions, scoped changes and row version checks protect writes; conflicting edits require a refresh rather than silently replacing another user's work. Database preparation requires schema permissions. Ordinary users can use the prepared **WayPoint_Operators** role.
+
 ## Local workspace
 
-Connections remain in the established per-user workspace folder so existing local data continues to load. The app supports nested folders, inherited port, username, RDP and SSH defaults, search, favorites, recents, notes, duplicate/edit/move, import/export, recycle and restore, and local activity history. RDP profiles include gateway, audio, security and multi-monitor settings. Connection, template, recycle-bin, recent, activity, tree view-state and application settings are protected at rest with current-user Windows DPAPI; validated legacy JSON is migrated on load. Imports accept WayPoint JSON and readable mRemoteNG `confCons.xml`; XML import keeps supported hierarchy and settings but deliberately discards all embedded passwords, and imported SSH connections require a verified host-key fingerprint before connecting. Export remains portable WayPoint JSON. Never put passwords in connection notes or exported files; local connection records contain no credential fields.
+Organize local connections without a SQL database. Import WayPoint JSON or readable mRemoteNG XML; XML import transfers supported hierarchy and settings, excluding passwords. Local workspace files use Windows DPAPI, and optional saved credentials use Windows Credential Manager. Encrypted local backups require the same Windows account and computer to restore.
 
-Settings is organized into General, Appearance, Connection Defaults, Templates, Credentials, Database, Security, Backup and Recovery, Advanced, and About categories. General can start WayPoint maximized; window dimensions and the tree layout persist independently. Connection Defaults controls local clipboard sharing globally for every RDP connection, including existing saved profiles; Connection Properties shows the active global setting. Reconnect active RDP sessions after changing it.
+## Documentation
 
-To use every local display, right-click an open RDP tab and choose **Open across all monitors**. WayPoint opens a fullscreen Windows Remote Desktop Connection session with the current monitor layout and passes through credentials already saved in WayPoint's Windows Credential Manager entry. Windows handles sign-in when no saved credential is available. Windows may also show its publisher or resource-sharing approval prompt for the temporary RDP profile; review the requested local resource redirection before approving it.
+- [Installation and setup](INSTALLATION.md): downloads, SQL migration, credentials, RDP and building from source.
+- [Release notes](RELEASE_NOTES.md): version changes.
+- [Third-party notices](THIRD_PARTY_NOTICES.md): dependency attribution.
+- [Engineering records](docs/internal/): architecture, audits and validation records.
 
-Use **Tools > Remote Desktop environment check** to inspect the local RDP ActiveX registration, control file, embedded COM interface metadata and WPF/WinForms host. Its optional local control test does not connect to a server. The copyable report excludes host names, user names, credentials and connection profiles.
+## Compatibility
 
-Use **Settings > Backup and Recovery** to create an encrypted `.waypointbackup` archive of protected local workspace files. Restore validates the archive before changing data, keeps a rollback copy under the workspace folder, and restarts WayPoint. Backups are bound to the same Windows user and PC by DPAPI.
+RDP uses the Windows Remote Desktop control. Opening across all monitors launches Windows Remote Desktop Connection; Windows may ask for approval of local resource sharing. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.
 
-Use **File > Switch workspace** to select another local folder. WayPoint validates an existing connection store before switching, keeps the current workspace in place, and restarts. A `WAYPOINT_HOME` environment override takes precedence over the saved selection. The local status bar shows connection and session counts without a workspace label.
-
-RDP and SSH open embedded WayPoint sessions: RDP uses the Windows Remote Desktop ActiveX control, and SSH requires a SHA-256 host fingerprint verified through a trusted channel. VNC uses an embedded WPF viewer with RFB Raw, Hextile, Copyrect and Zlib support. VNC clipboard sharing is disabled. VNC traffic is not encrypted by the current viewer; WayPoint requires an explicit warning acknowledgement, limits classic VNC passwords to eight characters, and never stores them in the local connection file. Optional VNC passwords can be saved in the current Windows user's Credential Manager. The `Lemutec.RemoteViewing.WPF` NuGet package declares MIT license metadata; the vendored RemoteViewing core source carries upstream BSD-2-Clause and zlib notices. Attribution and distribution treatment for the WPF adapter/core-source combination remains under review, so the NuGet MIT label alone is not a definitive licensing statement for the combined viewer. Telnet opens an embedded terminal with basic option negotiation; because Telnet is unencrypted, WayPoint requires an explicit warning acknowledgement before connecting. HTTP and HTTPS connections open in the system default browser using the configured protocol, host, port and path; WayPoint rejects scheme mismatches and credentials embedded in URLs. SSH profiles configure connection timeout, optional keep-alive traffic, terminal type, and initial shell columns and rows; connection templates can keep those values fixed or request them when creating a connection. Passwords are never written to the local JSON store; saved RDP/SSH/VNC credentials are optional and use the current user's Windows Credential Manager. Use **Settings > Credentials > Open Credential Manager** to see which saved credentials are associated with local connections and forget them; passwords are never shown. SQL passwords can optionally be saved in the current Windows user's Credential Manager.
-
-## SQL Server
-
-The SQL profile saves non-secret connection fields using current-user DPAPI. After a successful connection, WayPoint reconnects to that database at the next launch. Windows authentication reconnects without a password; SQL authentication prompts at launch unless **Remember SQL password securely in Windows Credential Manager** is enabled. SQL passwords are never saved in the settings file. The reader verifies the mRemoteNG root marker before selecting encrypted connection and RD Gateway credential columns, decrypts supported credentials in memory, and never persists plaintext. Legacy mRemoteNG CBC credentials remain readable; new WayPoint credential writes use authenticated WPAGE2 envelopes bound to the connection row GUID and credential purpose, and are not decryptable by mRemoteNG. WPAGE2 remains portable across BACPAC restores when the root key and row IDs are preserved, so those copies belong to the same trust domain; use distinct keys for independent databases. Decrypted managed credential strings are held only for the session; immutable .NET strings cannot be reliably zeroized. A custom mRemoteNG connection-list password can be remembered by opt-in in Windows Credential Manager for that SQL workspace, and can be removed in SQL settings. SQL mutations use prepared database procedures for create, edit, move, batch delete, archive and restore, with rowversion checks, server-stamped audit and transaction rollback. The `WayPoint_Operators` role gets read and procedure access while direct table writes are denied. WayPoint serializes its own writers on the database and detects stale edits. Schema version 5 uses a transactionally updated singleton revision row and `tblCons` trigger, so each connected tree polls one row every 10 seconds and detects changes from SQL writers. These safeguards do not make concurrent mRemoteNG writes safe: its reviewed saver replaces whole tables without participating in WayPoint's transaction or lock. Use WayPoint as the sole writer while SQL writes are enabled. Production use still requires explicit approval, backup and cutover planning.
-
-Production database migration and writes have not been verified. Do not prepare or use a production database until its exact target is approved, backed up and scheduled for WayPoint-only ownership. Empty-database initialization and independent multi-user SQL integration still need validation; see [COMPLETION_CHECKLIST.md](COMPLETION_CHECKLIST.md) for the remaining gates.
-
-## Release state
-
-The current working tree targets version 0.1.34 and contains uncommitted remediation. The Release build, workspace smoke suite, isolated LocalDB SQL integration suite, and NuGet vulnerability scan pass. Current-source self-contained win-x64 portable and unsigned per-user installer packages are published in the private GitHub v0.1.34 pilot release for controlled testing; artifact hashes and contents are recorded in `COMPLETION_CHECKLIST.md`. `verify-portable.ps1` could not run because PowerShell is Restricted, so the portable archive was checked directly. Hosted SQL CI, Azure multi-user testing, Windows UI/remote-endpoint and install/uninstall verification, and license-term review before external distribution remain open. Production database use is excluded. See the completion checklist for artifact paths, checksums, and remaining gates.
+Local build, smoke and isolated SQL integration checks passed. Azure multi-user, fresh-schema/private-key hosted checks, live Windows endpoint/display and installer install/uninstall verification remain outstanding. See the engineering validation records for details.

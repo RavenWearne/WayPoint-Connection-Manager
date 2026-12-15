@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PortableDocumentationSafety.ps1')
 Assert-WayPointDocumentationSafetyFixtures
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'SQL_MULTI_USER_TEST_GUIDE.md', 'WINDOWS_VALIDATION_GUIDE.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
+$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $appAssetsPath = Join-Path $projectRoot 'src\WayPoint.App\obj\project.assets.json'
 $appLockPath = Join-Path $projectRoot 'src\WayPoint.App\packages.lock.json'

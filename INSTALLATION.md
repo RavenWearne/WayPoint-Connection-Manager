@@ -1,61 +1,57 @@
-# Installation and operations
+# Installation and setup
 
-## Build prerequisites
+## Install or run
 
-Building from source requires 64-bit Windows, the .NET 10 SDK pinned in `global.json`, the Windows Remote Desktop ActiveX control (`%WINDIR%\System32\mstscax.dll`), and the Windows SDK **.NET Framework 4.8 tools** component that installs x64 `AxImp.exe`. The application project generates its ActiveX interop wrappers from the installed Windows control as part of the build. A .NET SDK-only environment is not sufficient.
+Download version 0.1.34 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.34).
 
-## Current portable package
+Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
 
-The x64 portable pilot package is built by `tools/package-portable.ps1`. See `COMPLETION_CHECKLIST.md` for the verified version, artifact path, SHA-256, and remaining validation gates. On a system where the organization's PowerShell policy permits the reviewed local script, run this from the project root:
+Uninstall through **Windows Settings > Apps > Installed apps**. Local workspace data is stored separately; back it up before removing it.
 
-```powershell
-.\tools\package-portable.ps1 -Label owner-validation-20261215
+## SQL workspace
+
+Open **Settings > Database**. Enter the SQL Server instance, database and authentication details, then select **Test Connection** and **Connect to DB**. SQL connections use encryption and certificate validation; configure a trusted server certificate.
+
+WayPoint can initialize an empty database or upgrade a supported mRemoteNG database after confirmation. Back up the database, validate a restored copy, and stop every mRemoteNG client before choosing **Prepare DB for WayPoint**. Preparation requires permission to create the required schema objects.
+
+**After upgrading, the database must be used by WayPoint only. It cannot be used with mRemoteNG.** Preparation adds WayPoint write procedures, change tracking, archive/audit support and credential formats. To return to mRemoteNG, restore the backup taken before migration.
+
+After preparation, a database administrator can grant ordinary users membership in **WayPoint_Operators**:
+
+```sql
+ALTER ROLE [WayPoint_Operators] ADD MEMBER [replace_with_database_user];
 ```
 
-This produces `artifacts/WayPoint-<version>-owner-validation-20261215-win-x64-portable.zip`. It is a validation build, not a final release package. The label must be unique for this version because the script refuses to overwrite an existing publish directory or ZIP. The script restricts labels, verifies its package allowlist, rejects database details in packaged documentation, and writes a SHA-256 sidecar.
+Multiple WayPoint users can share the database. Tree changes are checked every 10 seconds. Writes use transactions and row version checks; refresh after a conflict before retrying.
 
-The command does not change PowerShell's execution policy. On a machine with a `Restricted` policy, PowerShell will refuse to load the packaging script; do not add an execution-policy override. Use an organization-approved signing or script-authorization process, or obtain a package produced by the trusted CI/release process.
+WayPoint remembers the connected database for its next launch. Windows authentication uses your Windows account. With SQL authentication, enable **Remember SQL password securely in Windows Credential Manager** to reconnect without re-entering the password.
 
-The portable package and the per-user x64 installer are pilot builds for controlled non-production testing. See the completion checklist for the verified artifacts and remaining SQL, Azure, Windows endpoint and licensing gates.
+## Credentials and backups
 
-To remove a previously installed package, use **Settings → Apps → Installed apps** and uninstall WayPoint Connection Manager. Local workspace data is stored separately and remains after uninstall. Export connections and make a backup before removing the workspace folder. Velopack’s documented Windows installation and uninstall layout is described in its [Windows packaging guide](https://docs.velopack.io/packaging/operating-systems/windows) and [uninstall guide](https://docs.velopack.io/integrating/uninstalling).
+Local workspace metadata uses current-user Windows DPAPI encryption. Saved RDP, SSH, VNC and SQL credentials are optional and use Windows Credential Manager. Manage them in **Settings > Credentials**. Verify SSH fingerprints through a trusted channel.
 
-The current per-user installer is generated with the pinned Velopack CLI for x64 Windows. It includes the .NET runtime and relies on the native RDP control supplied by Windows. It is unsigned and has not yet been installed/uninstalled in the Windows validation pass. Windows may display an unknown-publisher warning. Use only for an authorized pilot; do not treat it as a production release.
+Use **Settings > Backup and Recovery** for encrypted local workspace backups. Restoring requires the same Windows account and computer. Back up SQL databases separately with SQL Server tooling. Never put passwords in notes or exported files.
 
-For version 0.1.34, the GitHub release assets are `WayPoint-0.1.34-win-x64-Setup.exe` (installer) and `WayPoint-0.1.34-github-pilot-win-x64-portable.zip` (portable app). Verify the published `.sha256` sidecars before sharing or installing.
+Use **File > Switch workspace** for local workspace selection. WAYPOINT_HOME can override the workspace location.
 
-## Release packaging status
+## RDP
 
-The release script requires the explicit `-BuildInstaller` switch. The current pilot installer was produced with the same pinned Velopack CLI 1.2.161 and .NET SDK 10.0.405. This machine's PowerShell policy is `Restricted`, so the script was not executed and the policy was not bypassed; packaging used the reviewed CLI steps directly. Signing requires a trusted code-signing certificate.
+Configure hostname/IP, username, domain and optional RD Gateway in connection properties. Global clipboard redirection is in **Settings > Connection Defaults**; reconnect active sessions after changing it.
 
-The portable executable and installer are unsigned and have not been validated through install/uninstall testing.
+Right-click an RDP tab and choose **Open across all monitors** to launch Windows Remote Desktop Connection using your displays. Windows can show publisher or resource-sharing prompts.
 
-## Local data and credentials
+## Build from source
 
-- Connections: `connections.json` in the established per-user workspace folder
-- Recycle bin: `connections.json.recycle.json`
-- Last valid connection-store backup: `connections.json.bak`
-- Protected theme, window layout, and non-secret SQL profile fields: `settings.json` in the workspace folder
-- Recent connections and activity history: protected companion files beside the connection store
+Use Windows x64, the .NET 10 SDK pinned in global.json, Windows Remote Desktop ActiveX, and Windows SDK .NET Framework 4.8 tools providing x64 AxImp.exe. The build generates and embeds interop metadata from the installed Windows control.
 
-Set the `WAYPOINT_HOME` environment variable to a full directory path to use a separate local profile, such as for isolated evaluation. Without it, WayPoint uses the established per-user workspace folder or the workspace selected from **File → Switch workspace**. An explicit environment variable takes precedence over the saved selection. DPAPI-protected local data is readable only by the same Windows user on the same machine. Credentials saved to Windows Credential Manager remain in that user's vault.
+```powershell
+dotnet restore WayPoint.slnx --locked-mode
+dotnet build WayPoint.slnx -c Release
+& .\src\WayPoint.App\bin\Release\net10.0-windows\WayPoint.ConnectionManager.exe
+```
 
-Connection, template, recycle-bin, recent, activity and settings metadata are encrypted at rest with current-user Windows DPAPI. Validated legacy JSON is migrated with an encrypted recovery copy. Explicit import/export files are portable JSON and contain no passwords. Keep workspace backups within access-controlled storage. RDP and SSH passwords can optionally be saved in the current Windows user's Credential Manager, scoped by connection ID, protocol, host and effective port. SQL passwords can optionally be stored in Windows Credential Manager for the current Windows user. The SSH SHA-256 server host-key fingerprint must be verified through a trusted channel before connecting.
+Close running instances before rebuilding. Follow your organization's PowerShell policy for build and packaging scripts.
 
-If the connection file is invalid, WayPoint preserves an encrypted `.corrupt-*` copy and loads the last valid `.bak` when available. It will not overwrite a corrupt file that cannot be preserved. Review the startup recovery message and make an additional backup before editing recovered data.
+## Verification
 
-## SQL and mRemoteNG compatibility
-
-Settings > Database provides Test Connection and Connect to DB. Connecting loads the supported mRemoteNG hierarchy from dbo.tblCons. WayPoint prompts before initializing an empty database or adding its schema safeguards to an existing supported mRemoteNG database. Prepared SQL workspaces support targeted connection writes, archive and restore. Schema version 5 tracks `tblCons` changes in a transactionally updated revision row for low-cost live refresh. Use an isolated database copy for any multi-user trial; do not allow the mRemoteNG saver to write to the same database while WayPoint writes are enabled. The portable package contains only the application and documentation: it includes no database, BACPAC, server endpoint, saved connection profile, or credentials. For testing, use a separately provided, explicitly authorized isolated database copy. See [SQL_MULTI_USER_TEST_GUIDE.md](SQL_MULTI_USER_TEST_GUIDE.md) for the multi-user procedure.
-
-## Protocol support and validation limits
-
-Use **Settings > Backup and Recovery** to create an encrypted workspace backup or restore one. Restoring requires the same Windows user on the same PC, validates all files before applying them, keeps a rollback copy in the workspace directory, and restarts WayPoint.
-
-- **RDP:** native Windows Remote Desktop ActiveX hosted in the session area; target endpoint lifecycle and Windows-version compatibility have not been verified.
-- **SSH:** password authentication via SSH.NET with strict SHA-256 host-key pin validation; no authorized test endpoint has been used in this project session.
-- **HTTP and HTTPS:** double-click opens the configured address in the system default browser after validating the protocol, hostname and port. Website credentials must be entered through the website; URL-embedded credentials are rejected.
-- **VNC:** embedded WPF RFB 3.8 viewer supports Raw, Hextile, Copyrect and Zlib encodings. Clipboard sharing is disabled. Classic VNC authentication is limited to eight password characters, and the app warns that the current viewer does not encrypt RFB traffic. A local mock server verifies the handshake and clean disconnect; real servers and alternate authentication modes remain unverified.
-- **Telnet:** embedded terminal supports basic option negotiation, terminal type/window-size responses, and line input. The app warns that Telnet traffic is unencrypted and does not save Telnet credentials. Loopback mock-server checks cover negotiation, input and output.
-
-Run smoke checks with `dotnet run --project tests/WayPoint.SmokeTests/WayPoint.SmokeTests.csproj -c Release`. They exercise local store operations, import/export, inheritance, corrupt-store recovery, 5,000-node search/restart behavior, SSH fingerprint matching, loopback Telnet and VNC sessions, RDP teardown handoff, and SQL connection policy/schema classification. They do not replace RDP/SSH endpoint tests, VNC server interoperability, installation tests, DPI/accessibility review, or isolated SQL integration tests.
+Release build, workspace smoke and isolated SQL integration checks passed. Azure multi-user, fresh-schema/private-key hosted checks, live Windows endpoint/display and installation/uninstallation verification remain open. Engineering records are under docs/internal. Dependency attribution is in THIRD_PARTY_NOTICES.md.
