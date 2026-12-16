@@ -818,9 +818,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         Refilter();
         return node;
     }
-    public ConnectionNode CreateFromTemplate(ConnectionTemplate template, Guid? folderId, string name, string host = "", string username = "", int? port = null, RdpConnectionOptions? rdpOptions = null, SshConnectionOptions? sshOptions = null)
+    public ConnectionNode BuildConnectionFromTemplate(ConnectionTemplate template, Guid? folderId, string name, string host = "", string username = "", int? port = null, RdpConnectionOptions? rdpOptions = null, SshConnectionOptions? sshOptions = null)
     {
-        EnsureWorkspaceWritable();
         LocalTemplateRepository.ValidateAll([template]);
         var folder = folderId.HasValue ? Find(roots, folderId.Value) : null;
         if (folderId.HasValue && folder is not { IsFolder: true }) throw new ArgumentException("The destination folder no longer exists.");
@@ -898,9 +897,23 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         var inheritAudio = template.EffectiveRdpAudioMode == TemplateFieldMode.Inherit;
         var inheritSecurity = template.EffectiveRdpSecurityMode == TemplateFieldMode.Inherit;
         var inheritAllRdp = inheritDomain && inheritDisplay && inheritColorDepth && inheritRedirection && inheritGateway && inheritAudio && inheritSecurity;
-        var node = new ConnectionNode { Name = name.Trim(), Protocol = NormalizeProtocol(template.Protocol), Host = resolvedHost.Trim(), Username = resolvedUser.Trim(), Port = resolvedPort, HostKeyFingerprint = template.HostMode == TemplateFieldMode.Fixed ? template.HostKeyFingerprint : "", RdpOptions = resolvedRdpOptions with { Domain = resolvedRdpOptions.Domain.Trim(), GatewayHost = resolvedRdpOptions.GatewayHost.Trim() }, SshOptions = resolvedSshOptions with { TerminalType = resolvedSshOptions.TerminalType.Trim() }, InheritSshOptions = template.SshOptionsMode == TemplateFieldMode.Inherit, InheritRdpOptions = inheritAllRdp, InheritRdpDomain = inheritDomain, InheritRdpDisplay = inheritDisplay, InheritRdpColorDepth = inheritColorDepth, InheritRdpRedirection = inheritRedirection, InheritRdpGateway = inheritGateway, InheritRdpAudioOutput = inheritAudio, InheritRdpMicrophone = inheritAudio, InheritRdpSecurity = inheritSecurity };
+        return new ConnectionNode { Name = name.Trim(), Protocol = NormalizeProtocol(template.Protocol), Host = resolvedHost.Trim(), Username = resolvedUser.Trim(), Port = resolvedPort, InheritPort = template.PortMode == TemplateFieldMode.Inherit, InheritUsername = template.UsernameMode == TemplateFieldMode.Inherit, HostKeyFingerprint = template.HostMode == TemplateFieldMode.Fixed ? template.HostKeyFingerprint : "", RdpOptions = resolvedRdpOptions with { Domain = resolvedRdpOptions.Domain.Trim(), GatewayHost = resolvedRdpOptions.GatewayHost.Trim() }, SshOptions = resolvedSshOptions with { TerminalType = resolvedSshOptions.TerminalType.Trim() }, InheritSshOptions = template.SshOptionsMode == TemplateFieldMode.Inherit, InheritRdpOptions = inheritAllRdp, InheritRdpDomain = inheritDomain, InheritRdpDisplay = inheritDisplay, InheritRdpColorDepth = inheritColorDepth, InheritRdpRedirection = inheritRedirection, InheritRdpGateway = inheritGateway, InheritRdpAudioOutput = inheritAudio, InheritRdpMicrophone = inheritAudio, InheritRdpSecurity = inheritSecurity };
+    }
+
+    public ConnectionNode CreateFromTemplate(ConnectionTemplate template, Guid? folderId, string name, string host = "", string username = "", int? port = null, RdpConnectionOptions? rdpOptions = null, SshConnectionOptions? sshOptions = null)
+    {
+        EnsureWorkspaceWritable();
+        var folder = folderId.HasValue ? Find(roots, folderId.Value) : null;
+        if (folderId.HasValue && folder is not { IsFolder: true }) throw new ArgumentException("The destination folder no longer exists.");
+        var node = BuildConnectionFromTemplate(template, folderId, name, host, username, port, rdpOptions, sshOptions);
         if (folder is null) roots.Add(node); else folder.Children.Add(node);
-        Record("Created connection from template", node.Name); Persist(); Refilter(); Selected = node;
+        try { Persist(); }
+        catch
+        {
+            if (folder is null) roots.Remove(node); else folder.Children.Remove(node);
+            throw;
+        }
+        Record("Created connection from template", node.Name); Refilter(); Selected = node;
         return node;
     }
     public void SetFolderDefaults(int? port, string username)

@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Input;
+using Microsoft.Data.SqlClient;
+using System.Data;
 
 namespace WayPoint.App;
 
@@ -40,7 +42,7 @@ public partial class MainWindow
         try { available = templates.Load(); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or FormatException)
         { WayPointMessageDialog.Show(this, "The template file could not be read.", "Templates", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (available.Count == 0) { WayPointMessageDialog.Show(this, "Create a template in Tools > Manage templates first.", "Templates"); return; }
+        if (available.Count == 0) { WayPointMessageDialog.Show(this, "Create a template in Settings > Templates > Manage templates first.", "Templates"); return; }
         var dialog = new Window { Owner = this, Title = "Choose a template", Width = 440, Height = 330, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         dialog.SetResourceReference(BackgroundProperty, "PanelBrush");
         var panel = new StackPanel { Margin = new Thickness(24) };
@@ -115,11 +117,14 @@ public partial class MainWindow
         var destination = new TextBlock { Text = folder is null ? "Destination: Top level" : $"Destination: {viewModel.GetFolderDisplayPath(folder.Id)}", Margin = new Thickness(0, 6, 0, 16), TextWrapping = TextWrapping.Wrap };
         destination.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush"); panel.Children.Add(destination);
         var name = AddSettingField(panel, "Connection name", "");
+        var passwordLabel = new TextBlock { Text = "Connection password (optional)", Margin = new Thickness(0, 4, 0, 2) };
+        var password = NameControl(new PasswordBox { MaxLength = 16_384, Margin = new Thickness(0, 3, 0, 6) }, "Connection password", passwordLabel);
+        panel.Children.Add(passwordLabel); panel.Children.Add(password);
         TextBox? host = null, user = null, port = null;
         if (template.HostMode is TemplateFieldMode.PromptRequired or TemplateFieldMode.PromptOptional) host = AddSettingField(panel, "Host", "");
         if (template.UsernameMode is TemplateFieldMode.PromptRequired or TemplateFieldMode.PromptOptional) user = AddSettingField(panel, "Username", "");
         if (template.PortMode is TemplateFieldMode.PromptRequired or TemplateFieldMode.PromptOptional) port = AddSettingField(panel, "Port", "");
-        var info = new TextBlock { Text = "Fixed values and folder defaults are applied when the connection is created. Credentials are requested when connecting.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 12) };
+        var info = new TextBlock { Text = "Fixed values and folder defaults are applied when the connection is created. Passwords are never stored in a template; an optional password entered here is saved securely with this connection.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 12) };
         info.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush"); panel.Children.Add(info);
         var advancedPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 10) };
         var advanced = new Expander { Header = "Advanced settings", Content = advancedPanel, IsExpanded = template.RdpOptionsMode == TemplateFieldMode.PromptRequired || template.SshOptionsMode == TemplateFieldMode.PromptRequired, Margin = new Thickness(0, 0, 0, 12) };
@@ -224,8 +229,17 @@ public partial class MainWindow
         }
         panel.Children.Add(advanced);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(24, 10, 24, 18) };
-        void Create(bool connect)
+        bool createInProgress = false;
+        Button? cancelButton = null;
+        Button? createButton = null;
+        Button? createAndConnectButton = null;
+        async void Create(bool connect)
         {
+            if (createInProgress) return;
+            createInProgress = true;
+            if (cancelButton is not null) cancelButton.IsEnabled = false;
+            if (createButton is not null) createButton.IsEnabled = false;
+            if (createAndConnectButton is not null) createAndConnectButton.IsEnabled = false;
             try
             {
                 var effectiveTemplate = template with {
@@ -247,21 +261,75 @@ public partial class MainWindow
                     rdpAudioRedirection!.SelectedValue is RdpAudioRedirection audioMode ? audioMode : RdpAudioRedirection.PlayOnClient, rdpRedirectMicrophone!.IsChecked == true,
                     rdpEnableNla!.IsChecked == true, rdpUseMultipleMonitors!.IsChecked == true,
                     rdpGatewayUsername!.Text.Trim(), rdpGatewayDomain!.Text.Trim(), rdpUseConnectionCredentials!.IsChecked == true, rdpSmartSizing!.IsChecked == true);
-                var node = viewModel.CreateFromTemplate(effectiveTemplate, folderId, name.Text, overrideHost.IsChecked == true ? advancedHost.Text : host?.Text ?? "", overrideUser.IsChecked == true ? advancedUser.Text : user?.Text ?? "", portValue, rdpOptions, sshOptions);
+                string hostValue = overrideHost.IsChecked == true ? advancedHost.Text : host?.Text ?? "";
+                string userValue = overrideUser.IsChecked == true ? advancedUser.Text : user?.Text ?? "";
+                string? credentialPassword = string.IsNullOrEmpty(password.Password) ? null : password.Password;
+                ConnectionNode node;
+                if (viewModel.IsSqlWorkspace)
+                {
+                    node = viewModel.BuildConnectionFromTemplate(effectiveTemplate, folderId, name.Text, hostValue, userValue, portValue, rdpOptions, sshOptions);
+                    long generation = sqlWorkspaceGeneration.Current;
+                    await EnsureSqlCredentialKeyAsync(credentialPassword, generation, CancellationToken.None);
+                    var mutation = await sqlWorkspaceMutations.ExecuteAsync(generation,
+                        (writer, cancellationToken) => writer.CreateWithCredentialsAsync(node,
+                            folderId.HasValue ? viewModel.FindById(folderId.Value) : null, Environment.UserName,
+                            new SqlCredentialWriteInput(credentialPassword, null), cancellationToken),
+                        selectId: node.Id, expandFolderId: folderId);
+                    if (!mutation.RefreshSucceeded)
+                    {
+                        SuspendSqlWorkspaceAfterCommittedMutation("SQL template connection creation", generation);
+                        dialog.Close();
+                        return;
+                    }
+                }
+                else
+                {
+                    node = viewModel.CreateFromTemplate(effectiveTemplate, folderId, name.Text, hostValue, userValue, portValue, rdpOptions, sshOptions);
+                    int? credentialPort = viewModel.GetEffectiveSettings(node.Id)?.Port ?? node.Port;
+                    if (credentialPassword is not null && !SaveOrForgetCredential(node, credentialPort, true, node.Username, credentialPassword))
+                        WayPointMessageDialog.Show(dialog, "The connection was created, but its password could not be saved to Windows Credential Manager. You can enter it when connecting or save it from the connection properties.", "Password not saved", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
                 dialog.Close(); if (connect) ConnectionRequested(node);
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidDataException or FormatException or OverflowException or IOException) { WayPointMessageDialog.Show(dialog, ex.Message, "Check connection details", MessageBoxButton.OK, MessageBoxImage.Information); }
+            catch (SqlWorkspaceMutationRefreshException ex)
+            {
+                SuspendSqlWorkspaceAfterCommittedMutation("SQL template connection creation", sqlWorkspaceGeneration.Current, ex);
+                dialog.Close();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) when (ex is TimeoutException or SqlException or IOException)
+            {
+                if (viewModel.IsSqlWorkspace)
+                {
+                    SuspendSqlWorkspaceAfterUnconfirmedMutation("SQL template connection creation", ex, sqlWorkspaceGeneration.Current);
+                    dialog.Close();
+                }
+                else WayPointMessageDialog.Show(dialog, ex.Message, "Could not create connection", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidDataException or FormatException or OverflowException or DBConcurrencyException or InvalidOperationException or UnauthorizedAccessException)
+            { WayPointMessageDialog.Show(dialog, ex.Message, "Check connection details", MessageBoxButton.OK, MessageBoxImage.Information); }
+            finally
+            {
+                if (dialog.IsVisible)
+                {
+                    createInProgress = false;
+                    if (cancelButton is not null) cancelButton.IsEnabled = true;
+                    if (createButton is not null) createButton.IsEnabled = true;
+                    if (createAndConnectButton is not null) createAndConnectButton.IsEnabled = true;
+                }
+            }
         }
-        var cancel = new Button { Content = "Cancel", IsCancel = true }; cancel.Click += (_, _) => dialog.Close();
-        var create = new Button { Content = "Create", Style = (Style)FindResource("PrimaryButton"), IsDefault = true }; create.Click += (_, _) => Create(false);
-        var connect = new Button { Content = "Create and connect" }; connect.Click += (_, _) => Create(true);
-        buttons.Children.Add(cancel); buttons.Children.Add(create); buttons.Children.Add(connect);
+        var cancel = new Button { Content = "Cancel" }; cancelButton = cancel; cancel.Click += (_, _) => dialog.Close();
+        var create = new Button { Content = "Create", Style = (Style)FindResource("PrimaryButton"), IsDefault = true }; createButton = create; create.Click += (_, _) => Create(false);
+        var createAndConnect = new Button { Content = "Create and connect" }; createAndConnectButton = createAndConnect; createAndConnect.Click += (_, _) => Create(true);
+        buttons.Children.Add(cancel); buttons.Children.Add(create); buttons.Children.Add(createAndConnect);
         var dialogLayout = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Bottom);
         dialogLayout.Children.Add(buttons);
         dialogLayout.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         dialog.Content = dialogLayout;
         dialog.Loaded += (_, _) => name.Focus();
+        dialog.Closed += (_, _) => password.Clear();
         ApplyDialogFrame(dialog); dialog.ShowDialog();
     }
 

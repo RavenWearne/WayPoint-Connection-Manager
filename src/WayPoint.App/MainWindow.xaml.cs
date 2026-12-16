@@ -476,8 +476,9 @@ public partial class MainWindow : Window
         RecycleBinMenuItem.IsEnabled = local || canEditSql;
         foreach (var element in new FrameworkElement[] { NewConnectionToolbarButton, NewFolderToolbarButton, NewConnectionMenuItem, NewFolderMenuItem })
             element.IsEnabled = canEditLocal || canEditSql;
-        foreach (var element in new FrameworkElement[] { NewConnectionFromTemplateMenuItem, ImportConnectionsMenuItem, UndoDeleteMenuItem })
-            element.IsEnabled = canEditLocal;
+        foreach (var element in new FrameworkElement[] { NewConnectionFromTemplateMenuItem, ImportConnectionsMenuItem })
+            element.IsEnabled = canEditLocal || canEditSql;
+        UndoDeleteMenuItem.IsEnabled = canEditLocal || canEditSql;
         SwitchWorkspaceMenuItem.IsEnabled = true;
         SwitchWorkspaceMenuItem.Header = local ? "Switch workspace…" : "Return to local workspace…";
         SetDatabaseStatus(local ? "" : "SQL DB Connected", !local);

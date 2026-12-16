@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.1.35 is the current source version. The Release app and smoke-test project compile with zero warnings and errors. Version 0.1.35 fixes SQL move refresh, adds natural alphanumeric sorting in local and SQL workspaces, and adds tree drag-edge auto-scroll. The 0.1.35 SQL integration suite has not been run; Azure, hosted CI and Windows endpoint/display checks remain open.
+WayPoint 0.1.44 is the current source version. It adds transactional hosted-connection JSON import to a prepared SQL workspace, exact duplicate skipping with a reported count, and password-aware SQL template creation. The Release app builds with zero warnings and errors. Azure, hosted CI, isolated import behavior, and Windows endpoint/display checks remain owner-side validation items.
 
 ## Implemented
 

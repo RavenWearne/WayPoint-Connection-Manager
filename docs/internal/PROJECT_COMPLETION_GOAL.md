@@ -2,7 +2,7 @@
 
 ## Goal
 
-Finish the current application source and publish versioned source, portable and installer packages, without connecting to production, running live user sessions, or testing against live remote endpoints. Version 0.1.35 is the current public release; hosted, Azure and Windows environment checks remain owner-side validation items.
+Finish the current application source and publish versioned source, portable and installer packages, without connecting to production, running live user sessions, or testing against live remote endpoints. Version 0.1.44 is the current public release; hosted, Azure and Windows environment checks remain owner-side validation items.
 
 ## 1. Establish one accurate project status
 

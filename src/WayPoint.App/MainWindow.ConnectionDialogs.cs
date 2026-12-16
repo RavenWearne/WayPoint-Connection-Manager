@@ -133,16 +133,166 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true) try { viewModel.Export(dialog.FileName); } catch (IOException ex) { WayPointMessageDialog.Show(this, ex.Message, "Export failed"); }
     }
     private void Import_Click(object sender, RoutedEventArgs e) { if (RequireWritableLocalWorkspace()) ImportConnections(null); }
-    private void ImportConnections(Guid? destinationId)
+    private async void ImportConnections(Guid? destinationId)
     {
         if (!RequireWritableLocalWorkspace()) return;
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Connection files (*.json;*.xml)|*.json;*.xml|WayPoint connections (*.json)|*.json|mRemoteNG connections (*.xml)|*.xml" };
+        var dialog = viewModel.IsSqlWorkspace
+            ? new Microsoft.Win32.OpenFileDialog { Filter = "WayPoint hosted connection imports (*.json)|*.json", CheckFileExists = true }
+            : new Microsoft.Win32.OpenFileDialog { Filter = "Connection files (*.json;*.xml)|*.json;*.xml|WayPoint connections (*.json)|*.json|mRemoteNG connections (*.xml)|*.xml", CheckFileExists = true };
         if (dialog.ShowDialog(this) != true) return;
+        if (viewModel.IsSqlWorkspace)
+        {
+            await ImportSqlConnectionsAsync(dialog.FileName, destinationId);
+            return;
+        }
         if (Path.GetExtension(dialog.FileName).Equals(".xml", StringComparison.OrdinalIgnoreCase) &&
             WayPointMessageDialog.Show(this, "Import supported connection settings and folder inheritance from this mRemoteNG XML file? Passwords are ignored and SSH hosts must have a verified fingerprint added before connecting.", "Import mRemoteNG connections", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         try { viewModel.Import(dialog.FileName, destinationId); }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or System.Xml.XmlException or ArgumentException or UnauthorizedAccessException) { WayPointMessageDialog.Show(this, ex.Message, "Import failed"); }
     }
+
+    private async Task ImportSqlConnectionsAsync(string path, Guid? destinationId)
+    {
+        IReadOnlyList<WayPointImportRecord> records;
+        IReadOnlyList<SqlConnectionImportItem> items;
+        ConnectionNode? destination = destinationId.HasValue ? viewModel.FindById(destinationId.Value) : null;
+        if (destinationId.HasValue && destination is not { IsFolder: true })
+        {
+            WayPointMessageDialog.Show(this, "Choose a connection folder as the import destination.", "Import connections", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            records = WayPointConnectionImportFile.Load(path);
+            items = BuildSqlConnectionImportItems(records, destination);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or ArgumentException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            DiagnosticLog.Write("SQL connection import file validation failed", ex);
+            WayPointMessageDialog.Show(this, ex.Message, "Import file not valid", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        bool containsPasswords = items.Any(item => !string.IsNullOrEmpty(item.Password));
+        string target = destination is null ? "the SQL connection tree" : $"{viewModel.GetFolderDisplayPath(destination.Id)} and its specified subfolders";
+        string confirmation = $"Import {items.Count:N0} connection record{(items.Count == 1 ? "" : "s")} into {target}? Existing connections with the same name, protocol, host, port, username and (for RDP) domain will be skipped. The result will report the skipped count.";
+        if (containsPasswords) confirmation += " Password values will be encrypted for SQL storage; the selected JSON file itself remains a credential-bearing file and should be kept private and removed when no longer needed.";
+        if (WayPointMessageDialog.Show(this, confirmation, "Import hosted connections", MessageBoxButton.OKCancel,
+                containsPasswords ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.OK) return;
+
+        long generation = sqlWorkspaceGeneration.Current;
+        string? firstPassword = items.FirstOrDefault(item => !string.IsNullOrEmpty(item.Password))?.Password;
+        try
+        {
+            await EnsureSqlCredentialKeyAsync(firstPassword, generation, CancellationToken.None);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or SqlException or IOException or TimeoutException or System.Security.Cryptography.CryptographicException)
+        {
+            DiagnosticLog.Write("SQL connection import credential-key validation failed", ex);
+            WayPointMessageDialog.Show(this, ex.Message, "Import not started", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        ImportConnectionsMenuItem.IsEnabled = false;
+        try
+        {
+            var mutation = await sqlWorkspaceMutations.ExecuteAsync(generation,
+                (writer, cancellationToken) => writer.ImportConnectionsAsync(items, destination, cancellationToken),
+                selectId: destination?.Id, expandFolderId: destination?.Id);
+            string operation = FormatSqlImportSummary(mutation.Value);
+            if (!mutation.RefreshSucceeded)
+            {
+                SuspendSqlWorkspaceAfterCommittedMutation(operation, generation);
+                return;
+            }
+            WayPointMessageDialog.Show(this, operation, "Import complete", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (SqlWorkspaceMutationRefreshException ex)
+        {
+            string operation = ex.CommittedValue is SqlConnectionImportResult committed
+                ? FormatSqlImportSummary(committed)
+                : "SQL connection import";
+            SuspendSqlWorkspaceAfterCommittedMutation(operation, generation, ex);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is TimeoutException or SqlException or IOException)
+        {
+            SuspendSqlWorkspaceAfterUnconfirmedMutation("SQL connection import", ex, generation);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DBConcurrencyException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Write("SQL connection import failed and was rolled back", ex);
+            WayPointMessageDialog.Show(this, ex.Message, "Import failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { ApplySqlWorkspaceUi(); }
+    }
+
+    private IReadOnlyList<SqlConnectionImportItem> BuildSqlConnectionImportItems(IReadOnlyList<WayPointImportRecord> records, ConnectionNode? destination)
+    {
+        var availableTemplates = templates.Load();
+        var imported = new List<SqlConnectionImportItem>(records.Count);
+        int row = 0;
+        foreach (var record in records)
+        {
+            row++;
+            var folderPath = WayPointConnectionImportFile.ParseFolderPath(record.FolderPath, row);
+            ConnectionNode node;
+            if (record.TemplateName is not null)
+            {
+                var matches = availableTemplates.Where(template => template.Name.Equals(record.TemplateName, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (matches.Length != 1)
+                    throw new InvalidDataException($"Import record {row} refers to a template that is not available: {record.TemplateName}.");
+                var template = matches[0];
+                var effectiveTemplate = template with
+                {
+                    HostMode = string.IsNullOrWhiteSpace(record.Host) ? template.HostMode : TemplateFieldMode.PromptRequired,
+                    UsernameMode = string.IsNullOrWhiteSpace(record.Username) ? template.UsernameMode : TemplateFieldMode.PromptOptional,
+                    PortMode = record.Port.HasValue ? TemplateFieldMode.PromptRequired : template.PortMode
+                };
+                var inheritanceFolder = FindExistingImportFolder(destination, folderPath);
+                node = viewModel.BuildConnectionFromTemplate(effectiveTemplate, inheritanceFolder?.Id, record.Name,
+                    record.Host, record.Username, record.Port);
+            }
+            else
+            {
+                string protocol = LocalConnectionRepository.NormalizeProtocol(record.Protocol ?? settings.DefaultConnectionProtocol);
+                if (string.IsNullOrWhiteSpace(record.Host))
+                    throw new InvalidDataException($"Import record {row} needs a host because it does not select a template with a fixed host.");
+                node = new ConnectionNode
+                {
+                    Name = record.Name,
+                    Protocol = protocol,
+                    Host = record.Host,
+                    Username = record.Username,
+                    Port = record.Port,
+                    InheritPort = !record.Port.HasValue,
+                    InheritUsername = string.IsNullOrWhiteSpace(record.Username),
+                    RdpOptions = new RdpConnectionOptions(),
+                    SshOptions = new SshConnectionOptions(),
+                    InheritSshOptions = protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase)
+                };
+            }
+            imported.Add(new SqlConnectionImportItem(node, folderPath, record.Password));
+        }
+        return Array.AsReadOnly(imported.ToArray());
+    }
+
+    private ConnectionNode? FindExistingImportFolder(ConnectionNode? destination, IReadOnlyList<string> folderPath)
+    {
+        ConnectionNode? current = destination;
+        foreach (string segment in folderPath)
+        {
+            IEnumerable<ConnectionNode> siblings = current is null ? viewModel.AllRoots : current.Children;
+            var matches = siblings.Where(item => item.IsFolder && item.Name.Equals(segment, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (matches.Length != 1) break;
+            current = matches[0];
+        }
+        return current;
+    }
+
+    private static string FormatSqlImportSummary(SqlConnectionImportResult result) =>
+        $"Imported {result.ImportedCount:N0} connection{(result.ImportedCount == 1 ? "" : "s")}; skipped {result.SkippedDuplicateCount:N0} because they already exist; created {result.CreatedFolderCount:N0} folder{(result.CreatedFolderCount == 1 ? "" : "s")}.";
     private void Restore_Click(object sender, RoutedEventArgs e)
     {
         if (!RequireWritableLocalWorkspace()) return;

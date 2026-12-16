@@ -8,6 +8,7 @@ internal interface ISqlWorkspaceMutationWriter
     Task UpdateAsync(ConnectionNode node, string actor, CancellationToken cancellationToken);
     Task MoveAsync(ConnectionNode node, ConnectionNode? destination, int position, string actor, CancellationToken cancellationToken);
     Task<bool> SortAlphanumericallyAsync(IReadOnlyList<ConnectionNode> roots, string actor, CancellationToken cancellationToken);
+    Task<SqlConnectionImportResult> ImportConnectionsAsync(IReadOnlyList<SqlConnectionImportItem> items, ConnectionNode? destination, CancellationToken cancellationToken);
     Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken);
     Task<int> RestoreAsync(SqlArchiveBatch archiveBatch, string actor, CancellationToken cancellationToken);
 }
@@ -15,8 +16,11 @@ internal interface ISqlWorkspaceMutationWriter
 internal sealed record SqlWorkspaceMutationResult<TResult>(TResult Value, bool WorkspaceCurrent, bool RefreshSucceeded);
 
 /// <summary>A SQL write completed, but its post-write workspace refresh failed.</summary>
-internal sealed class SqlWorkspaceMutationRefreshException(Exception innerException)
-    : Exception("The SQL mutation completed, but the workspace refresh failed.", innerException);
+internal sealed class SqlWorkspaceMutationRefreshException(Exception innerException, object? committedValue = null)
+    : Exception("The SQL mutation completed, but the workspace refresh failed.", innerException)
+{
+    internal object? CommittedValue { get; } = committedValue;
+}
 
 /// <summary>Runs a targeted SQL mutation against one captured workspace and conditionally publishes its refreshed tree.</summary>
 internal sealed class SqlWorkspaceMutationCoordinator
@@ -92,7 +96,7 @@ internal sealed class SqlWorkspaceMutationCoordinator
         {
             // The writer completed successfully above. Keep post-commit refresh
             // failures distinct so operation UIs do not invite a duplicate retry.
-            throw new SqlWorkspaceMutationRefreshException(error);
+            throw new SqlWorkspaceMutationRefreshException(error, value);
         }
 
         bool workspaceCurrent = continuationCurrent && workspaceGeneration.IsCurrent(expectedGeneration);
@@ -114,6 +118,9 @@ internal sealed class SqlWorkspaceMutationWriterAdapter(SqlConnectionWriter writ
 
     public Task<bool> SortAlphanumericallyAsync(IReadOnlyList<ConnectionNode> roots, string actor, CancellationToken cancellationToken) =>
         writer.SortAlphanumericallyAsync(roots, actor, cancellationToken);
+
+    public Task<SqlConnectionImportResult> ImportConnectionsAsync(IReadOnlyList<SqlConnectionImportItem> items, ConnectionNode? destination, CancellationToken cancellationToken) =>
+        writer.ImportConnectionsAsync(items, destination, cancellationToken);
 
     public Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken) =>
         writer.DeleteSubtreeAsync(selected, actor, cancellationToken);

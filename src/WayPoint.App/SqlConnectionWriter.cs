@@ -99,6 +99,185 @@ public sealed class SqlConnectionWriter
         catch { await RollbackAsync(transaction).ConfigureAwait(false); throw; }
     }
 
+    /// <summary>
+    /// Imports a flat batch in one serializable transaction. Duplicate detection,
+    /// folder resolution and inserts share the WayPoint mutation lock so other
+    /// WayPoint clients cannot race the check and create duplicate rows.
+    /// </summary>
+    internal async Task<SqlConnectionImportResult> ImportConnectionsAsync(
+        IReadOnlyList<SqlConnectionImportItem> items, ConnectionNode? destination, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count is 0 or > WayPointConnectionImportFile.MaximumRecords)
+            throw new ArgumentException("The import batch is empty or exceeds the supported record limit.", nameof(items));
+        if (destination is not null)
+        {
+            if (!destination.IsFolder) throw new ArgumentException("The import destination must be a folder.", nameof(destination));
+            RequireWorkspaceNode(profile, destination);
+        }
+        foreach (var item in items)
+        {
+            if (item is null || item.Node is null || !ValidNode(item.Node) || item.Node.IsFolder ||
+                (item.Password?.Length ?? 0) > 16_384 || item.FolderPath.Count > SqlConnectionReader.MaximumHierarchyDepth ||
+                item.FolderPath.Any(segment => !ValidImportFolderName(segment)))
+                throw new InvalidDataException("The import contains an invalid connection or folder path.");
+        }
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await LockAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            if (items.Any(item => !string.IsNullOrEmpty(item.Password)))
+                await VerifyCurrentRootKeyAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+
+            var columns = await ReadColumnsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            ValidateWriteSchema(columns);
+            await ValidateParentAsync(connection, transaction, destination?.SqlConstantId, cancellationToken).ConfigureAwait(false);
+
+            var duplicateKeys = new HashSet<SqlImportIdentity>(SqlImportIdentityComparer.Instance);
+            var foldersByParentAndName = new Dictionary<SqlImportFolderKey, List<string>>(SqlImportFolderKeyComparer.Instance);
+            string domainExpression = columns.FirstOrDefault(column => column.Name.Equals("DomainName", StringComparison.OrdinalIgnoreCase)) is { } domainColumn
+                ? $"[{domainColumn.Name.Replace("]", "]]", StringComparison.Ordinal)}]"
+                : "CAST(N'' AS nvarchar(256))";
+            await using (var read = connection.CreateCommand())
+            {
+                read.Transaction = transaction;
+                read.CommandTimeout = 30;
+                read.CommandText = $"SELECT [ConstantID],[ParentID],[Name],[Type],[Hostname],[Protocol],[Port],[Username],{domainExpression} FROM [dbo].[tblCons] WITH (UPDLOCK,HOLDLOCK);";
+                await using var reader = await read.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    string id = ReadSqlText(reader, 0);
+                    string parentId = NormalizeSqlParentId(ReadSqlText(reader, 1));
+                    string name = ReadSqlText(reader, 2);
+                    string type = ReadSqlText(reader, 3);
+                    if (type.Equals("Container", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var key = new SqlImportFolderKey(parentId, name.Trim());
+                        if (!foldersByParentAndName.TryGetValue(key, out var ids)) foldersByParentAndName.Add(key, ids = []);
+                        ids.Add(id);
+                    }
+                    else if (type.Equals("Connection", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string protocol = NormalizeImportProtocol(ReadSqlText(reader, 5));
+                        int port = reader.IsDBNull(6) ? DefaultPort(protocol) : Convert.ToInt32(reader.GetValue(6), CultureInfo.InvariantCulture);
+                        if (port <= 0) port = DefaultPort(protocol);
+                        duplicateKeys.Add(new SqlImportIdentity(name.Trim(), protocol, ReadSqlText(reader, 4).Trim(), port,
+                            ReadSqlText(reader, 7).Trim(), protocol.Equals("RDP", StringComparison.OrdinalIgnoreCase) ? ReadSqlText(reader, 8).Trim() : ""));
+                    }
+                }
+            }
+
+            int importedCount = 0;
+            int skippedCount = 0;
+            int createdFolders = 0;
+            foreach (var item in items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var candidateIdentity = IdentityFor(item.Node);
+                if (!duplicateKeys.Add(candidateIdentity))
+                {
+                    skippedCount++;
+                    continue;
+                }
+
+                string? parentId = destination?.SqlConstantId;
+                foreach (string segment in item.FolderPath)
+                {
+                    var folderKey = new SqlImportFolderKey(NormalizeSqlParentId(parentId), segment.Trim());
+                    if (foldersByParentAndName.TryGetValue(folderKey, out var matches))
+                    {
+                        if (matches.Count != 1)
+                            throw new DBConcurrencyException("The import path matches more than one SQL folder with the same name. Rename or move the duplicate folders, refresh, and retry the import.");
+                        parentId = matches[0];
+                        continue;
+                    }
+
+                    var folder = new ConnectionNode { Name = segment.Trim(), Protocol = "Folder", RdpOptions = new(), InheritPort = true, InheritUsername = true };
+                    string newFolderId = await InsertImportedRowAsync(connection, transaction, columns, folder, parentId, SqlCredentialWriteInput.Empty, cancellationToken).ConfigureAwait(false);
+                    parentId = newFolderId;
+                    foldersByParentAndName.Add(folderKey, [newFolderId]);
+                    createdFolders++;
+                }
+
+                await InsertImportedRowAsync(connection, transaction, columns, item.Node, parentId,
+                    new SqlCredentialWriteInput(item.Password, null), cancellationToken).ConfigureAwait(false);
+                importedCount++;
+            }
+
+            await CommitAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return new SqlConnectionImportResult(importedCount, skippedCount, createdFolders);
+        }
+        catch (SqlException ex) when (ex.Number == 51007)
+        {
+            await RollbackAsync(transaction).ConfigureAwait(false);
+            throw new InvalidDataException("An imported connection value does not fit the SQL schema or would be changed when stored. The complete import was rolled back.", ex);
+        }
+        catch { await RollbackAsync(transaction).ConfigureAwait(false); throw; }
+    }
+
+    private async Task<string> InsertImportedRowAsync(SqlConnection connection, SqlTransaction transaction,
+        IReadOnlyList<SqlColumnSchema> columns, ConnectionNode node, string? parentId,
+        SqlCredentialWriteInput credentialInput, CancellationToken cancellationToken)
+    {
+        if (!ValidNode(node)) throw new InvalidDataException("The import contains a connection or folder value that is not supported.");
+        await ValidateParentAsync(connection, transaction, parentId, cancellationToken).ConfigureAwait(false);
+        await ValidateCreateLimitsAsync(connection, transaction, parentId, cancellationToken).ConfigureAwait(false);
+        int position = await NextPositionAsync(connection, transaction, parentId, cancellationToken).ConfigureAwait(false);
+        string constantId = node.Id.ToString("B").ToUpperInvariant();
+        if (await ConstantIdExistsAsync(connection, transaction, constantId, cancellationToken).ConfigureAwait(false))
+            throw new DBConcurrencyException("A generated import identifier already exists. The import was rolled back; retry it.");
+
+        node.SqlInheritPassword = false;
+        node.SqlInheritGatewayPassword = false;
+        var values = GetValues(node, parentId, position, includeCredentialColumns: true, credentialInput: credentialInput);
+        ValidateReadFieldLimits(values);
+        var insertable = columns.Where(column => !column.IsIdentity && !column.IsComputed && !column.Name.Equals(VersionColumn, StringComparison.OrdinalIgnoreCase) && !column.DataType.Equals("timestamp", StringComparison.OrdinalIgnoreCase) && !column.DataType.Equals("rowversion", StringComparison.OrdinalIgnoreCase)).ToArray();
+        string[] requiredUnknown = insertable.Where(column => !values.ContainsKey(column.Name) && !column.IsNullable && column.DefaultDefinition is null).Select(column => column.Name).ToArray();
+        if (requiredUnknown.Length > 0)
+            throw new InvalidDataException($"This database requires unsupported fields ({string.Join(", ", requiredUnknown)}). No import changes were committed.");
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandType = CommandType.StoredProcedure;
+        command.CommandText = SqlMutationProcedureInstaller.CreateProcedureName;
+        command.CommandTimeout = 30;
+        command.Parameters.Add(new SqlParameter("@Values", SqlDbType.Structured)
+        {
+            TypeName = SqlMutationProcedureInstaller.ValuesTypeName,
+            Value = SqlMutationProcedureInstaller.BuildValuesTable(values, columns)
+        });
+        var version = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as byte[];
+        if (version is not { Length: 8 }) throw new DBConcurrencyException("An imported row was not written exactly once. The complete import was rolled back.");
+        await VerifyStoredStringValuesAsync(connection, transaction, columns, constantId, values, cancellationToken).ConfigureAwait(false);
+        node.SqlConstantId = constantId;
+        node.SqlRowVersion = version.ToArray();
+        node.SqlWorkspaceIdentity = SqlWorkspaceKey.For(profile);
+        return constantId;
+    }
+
+    private static SqlImportIdentity IdentityFor(ConnectionNode node)
+    {
+        string protocol = NormalizeImportProtocol(node.Protocol);
+        int port = node.Port ?? DefaultPort(protocol);
+        return new SqlImportIdentity(node.Name.Trim(), protocol, node.Host.Trim(), port, node.Username.Trim(),
+            protocol.Equals("RDP", StringComparison.OrdinalIgnoreCase) ? node.RdpOptions.Domain.Trim() : "");
+    }
+
+    private static bool ValidImportFolderName(string value) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= 256 &&
+        value.Trim() is not "." and not ".." && !value.Any(char.IsControl) && !value.Contains('/') && !value.Contains('\\') && !value.Contains(':');
+
+    private static string NormalizeImportProtocol(string value) => value.Trim().Equals("SSH2", StringComparison.OrdinalIgnoreCase)
+        ? "SSH"
+        : LocalConnectionRepository.NormalizeProtocol(value);
+
+    private static string ReadSqlText(SqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal)
+        ? ""
+        : Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture) ?? "";
+
+    private static string NormalizeSqlParentId(string? value) => string.IsNullOrWhiteSpace(value) || value == "0" ? "" : value.Trim();
+
     public async Task UpdateAsync(ConnectionNode node, string actor, CancellationToken cancellationToken = default)
         => await UpdateWithCredentialsAsync(node, actor, SqlCredentialWriteInput.Empty, cancellationToken).ConfigureAwait(false);
 
@@ -926,7 +1105,7 @@ public sealed class SqlConnectionWriter
         if (!string.Equals(workspaceIdentity, SqlWorkspaceKey.For(profile), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("This connection belongs to a different SQL workspace. Refresh the active tree before changing it.");
     }
-    private static int DefaultPort(string protocol) => protocol.ToUpperInvariant() switch { "RDP" => 3389, "SSH" or "SSH2" => 22, "VNC" => 5900, "HTTP" => 80, "HTTPS" => 443, _ => 0 };
+    private static int DefaultPort(string protocol) => protocol.ToUpperInvariant() switch { "RDP" => 3389, "SSH" or "SSH2" => 22, "VNC" => 5900, "HTTP" => 80, "HTTPS" => 443, "TELNET" => 23, _ => 0 };
     private static string ParameterName(string name) => "@v_" + name;
     private static string Quote(string identifier) => identifier.Replace("]", "]]", StringComparison.Ordinal);
     private static async Task CommitAsync(SqlTransaction transaction, CancellationToken cancellationToken)
@@ -954,6 +1133,36 @@ public sealed class SqlConnectionWriter
         // exception.
         catch (Exception) { }
     }
+    private readonly record struct SqlImportIdentity(string Name, string Protocol, string Host, int Port, string Username, string Domain);
+    private sealed class SqlImportIdentityComparer : IEqualityComparer<SqlImportIdentity>
+    {
+        internal static SqlImportIdentityComparer Instance { get; } = new();
+        public bool Equals(SqlImportIdentity left, SqlImportIdentity right) =>
+            left.Port == right.Port &&
+            left.Name.Equals(right.Name, StringComparison.OrdinalIgnoreCase) &&
+            left.Protocol.Equals(right.Protocol, StringComparison.OrdinalIgnoreCase) &&
+            left.Host.Equals(right.Host, StringComparison.OrdinalIgnoreCase) &&
+            left.Username.Equals(right.Username, left.Protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase) ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) &&
+            left.Domain.Equals(right.Domain, StringComparison.OrdinalIgnoreCase);
+        public int GetHashCode(SqlImportIdentity value) => HashCode.Combine(
+            StringComparer.OrdinalIgnoreCase.GetHashCode(value.Name), StringComparer.OrdinalIgnoreCase.GetHashCode(value.Protocol),
+            StringComparer.OrdinalIgnoreCase.GetHashCode(value.Host), value.Port,
+            value.Protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase)
+                ? StringComparer.Ordinal.GetHashCode(value.Username)
+                : StringComparer.OrdinalIgnoreCase.GetHashCode(value.Username),
+            StringComparer.OrdinalIgnoreCase.GetHashCode(value.Domain));
+    }
+
+    private readonly record struct SqlImportFolderKey(string ParentId, string Name);
+    private sealed class SqlImportFolderKeyComparer : IEqualityComparer<SqlImportFolderKey>
+    {
+        internal static SqlImportFolderKeyComparer Instance { get; } = new();
+        public bool Equals(SqlImportFolderKey left, SqlImportFolderKey right) =>
+            left.ParentId.Equals(right.ParentId, StringComparison.OrdinalIgnoreCase) && left.Name.Equals(right.Name, StringComparison.OrdinalIgnoreCase);
+        public int GetHashCode(SqlImportFolderKey value) => HashCode.Combine(
+            StringComparer.OrdinalIgnoreCase.GetHashCode(value.ParentId), StringComparer.OrdinalIgnoreCase.GetHashCode(value.Name));
+    }
+
     private sealed record ArchivedConnection(long ArchiveId, string ConstantId, string? ParentId, int Position, string Name, string Type, DateTime ArchivedAt);
     private sealed record SqlSibling(string ConstantId, string? ParentId, int Position, byte[] Version);
 }

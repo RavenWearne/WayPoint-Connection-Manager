@@ -1,13 +1,12 @@
-# WayPoint Connection Manager 0.1.43
+# WayPoint Connection Manager 0.1.44
 
 ## What's new
 
-- **Online user guide:** Help > Documentation opens the user guide on GitHub, with a bundled copy available as a fallback.
-- **SQL startup restore:** When reconnect-on-startup is enabled, WayPoint shows a SQL workspace loading screen until it connects, so the local tree is not displayed first.
-- **Empty local workspaces:** New local workspaces no longer include demo connections. During upgrade, WayPoint removes the old demo tree only when the complete connection data exactly matches the untouched built-in sample; customized local workspaces are preserved.
-- **Portable documentation:** The User Guide is included in the installer and portable package.
+- **Hosted connection import:** Import flat JSON connection lists into a prepared SQL workspace. WayPoint resolves optional saved templates, applies supplied name, hostname, username, port and password values, and creates or reuses the requested folder path. Missing folder paths go to the workspace root or the folder selected with **Import connections here**.
+- **Duplicate protection:** Existing and repeated imports are compared by connection name, protocol, host, port and username (plus domain for RDP). Matching records are left untouched and the completion message reports how many connections were skipped because they already exist. Folder creation and connection inserts run in one SQL transaction; a failed batch rolls back as a unit.
+- **Updated templating:** Creating a connection from a template now includes an optional password field. Local passwords go to Windows Credential Manager; SQL passwords are encrypted for the mRemoteNG connection-list key before they are written. SQL template-created connections use the same guarded SQL writer as other connection changes.
 
-Previous features include native multi-monitor RDP sessions, minimize/restore behavior, RDP login export, and in-app updates. See the user guide for setup and usage details.
+Import files can contain passwords in plain text. Keep them in a protected location, do not commit them, and remove them after import. Imported SQL passwords are encrypted before storage.
 
 ## Distribution
 

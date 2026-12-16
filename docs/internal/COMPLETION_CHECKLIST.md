@@ -194,3 +194,14 @@ SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
 - [x] Release solution builds with zero warnings/errors; the portable archive validates its documentation and SNI license, and installer/updater/source artifacts are packaged and checksummed.
 - [ ] Owner confirmation of SQL reconnect presentation, new-install empty tree, and upgrade cleanup for the untouched demo remains external. Installer remains unsigned.
 - Distribution assets: WayPoint-0.1.43-source.zip, WayPoint-0.1.43-win-x64-portable.zip, WayPoint-0.1.43-win-x64-Setup.exe, update package/feed and SHA-256 sidecars.
+
+## Release 0.1.44 - SQL hosted connection import and template credentials
+
+- [x] Added flat JSON import for prepared SQL workspaces with template resolution, manual value overrides, relative folder-path creation/reuse, and name/protocol/host/port/username duplicate detection (RDP domain also participates; SSH usernames remain case-sensitive).
+- [x] Duplicate rows already in SQL or repeated in the import are skipped without edits and counted in the completion summary. New folders and connections use the guarded create procedure inside one serializable transaction; failed imports roll back as a unit.
+- [x] SQL import and template creation use the SQL workspace mutation coordinator and refresh the tree after commit. Uncertain commit and post-commit refresh outcomes direct the user not to repeat the operation.
+- [x] Template creation now accepts an optional password, stores local credentials in Windows Credential Manager, and sends SQL credentials through the mRemoteNG-compatible encrypted writer. Passwords remain excluded from templates, logs, and summaries.
+- [x] Added JSON format, folder, duplicate, and credential guidance to the user guide; updated release and installation documentation.
+- [x] Locked dependency restore and Release application build completed with zero warnings and errors. The Windows RDP interop wrappers were generated from the installed Windows control.
+- [ ] New batch import behavior has not been exercised against an isolated SQL Server in this release task. Verify a representative import, repeat-import skip counts, folder reuse, and forced rollback on an approved isolated database before production rollout. Production databases are not accessed here.
+- Distribution assets: WayPoint-0.1.44-source.zip, WayPoint-0.1.44-win-x64-portable.zip, WayPoint-0.1.44-win-x64-Setup.exe, update package/feed and SHA-256 sidecars. Installer remains unsigned.
