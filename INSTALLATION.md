@@ -2,7 +2,7 @@
 
 ## Install or run
 
-Download version 0.1.41 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.41).
+Download version 0.1.42 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.42).
 
 Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
 
@@ -42,7 +42,7 @@ Use **File > Switch workspace** for local workspace selection. WAYPOINT_HOME can
 
 Configure hostname/IP, username, domain and optional RD Gateway in connection properties. Global clipboard redirection is in **Settings > Connection Defaults**; reconnect active sessions after changing it.
 
-Right-click an RDP tab and choose **Open across all monitors** to open a native WayPoint session across your displays using the current session credentials. Ctrl+Alt+Break returns to windowed mode.
+Right-click an RDP connection or tab and choose **Connect across all monitors**. WayPoint uses the existing embedded RDP session and credentials across your displays. The session's minimize control minimizes the WayPoint window; restoring or maximizing it returns the session to native multi-monitor fullscreen. Ctrl+Alt+Break returns to windowed mode; maximizing the window re-enters multi-monitor fullscreen.
 
 Right-click an RDP connection and choose **Export RDP and Login Details...** to save a ZIP containing an `.rdp` profile and `Login Details.txt`. The text file contains the RDP password in plain text (and a separate gateway password when configured). WayPoint warns before saving; store the ZIP in a trusted location and delete it when no longer needed. If WayPoint has no saved or active-session password, it asks for one for this export only and does not remember it. The `.rdp` profile itself contains no password.
 

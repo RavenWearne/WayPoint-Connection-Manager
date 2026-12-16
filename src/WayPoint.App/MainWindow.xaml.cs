@@ -588,7 +588,7 @@ public partial class MainWindow : Window
                 }
                 if (ConnectionProtocolResolver.Resolve(selected.Protocol) == ConnectionProtocolKind.Rdp)
                 {
-                    Add("Open across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
+                    Add("Connect across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
                     Add("Export RDP and Login Details...", (_, _) => ExportRdpAndLoginDetails(selected.Id));
                 }
                 AddSessionActions(menu, selected);
@@ -619,7 +619,7 @@ public partial class MainWindow : Window
             }
             if (ConnectionProtocolResolver.Resolve(selected.Protocol) == ConnectionProtocolKind.Rdp)
             {
-                Add("Open across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
+                Add("Connect across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
                 Add("Export RDP and Login Details...", (_, _) => ExportRdpAndLoginDetails(selected.Id));
             }
             AddSessionActions(menu, selected);
@@ -811,7 +811,7 @@ public partial class MainWindow : Window
         menu.Items.Add(reconnect);
         if (session.Protocol == "RDP")
         {
-            var allMonitors = CreateContextMenuAction("Open across all monitors", (_, _) =>
+            var allMonitors = CreateContextMenuAction("Connect across all monitors", (_, _) =>
             {
                 if (!sameWorkspace || viewModel.FindById(session.SourceConnectionId) is not { } connection) return;
                 OpenAcrossAllMonitors(connection, session);

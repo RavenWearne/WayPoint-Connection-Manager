@@ -32,7 +32,9 @@ public sealed class RdpActiveXHost : AxHost
     private MSTSCLib.IMsTscAxEvents_OnConnectedEventHandler? nativeFullScreenConnected;
     private MSTSCLib.IMsTscAxEvents_OnRequestGoFullScreenEventHandler? requestNativeFullScreen;
     private MSTSCLib.IMsTscAxEvents_OnRequestLeaveFullScreenEventHandler? requestNativeWindowed;
+    private MSTSCLib.IMsTscAxEvents_OnRequestContainerMinimizeEventHandler? requestContainerMinimize;
     public event Action<bool>? NativeFullScreenRequested;
+    public event EventHandler? NativeMinimizeRequested;
     public event EventHandler? NativeFullScreenFailed;
     private bool baseDisposed;
     private bool disposalDeferred;
@@ -189,7 +191,7 @@ public sealed class RdpActiveXHost : AxHost
                 {
                     // The host owns fullscreen. Do not ask ActiveX to create its
                     // own primary-monitor fullscreen window over the spanning host.
-                    containerFullScreenActive = !containerFullScreenActive;
+                    containerFullScreenActive = true;
                     NativeFullScreenRequested?.Invoke(containerFullScreenActive);
                 };
                 requestNativeWindowed = () =>
@@ -197,10 +199,43 @@ public sealed class RdpActiveXHost : AxHost
                     containerFullScreenActive = false;
                     NativeFullScreenRequested?.Invoke(false);
                 };
+                requestContainerMinimize = () =>
+                {
+                    containerFullScreenActive = false;
+                    NativeFullScreenRequested?.Invoke(false);
+                    NativeMinimizeRequested?.Invoke(this, EventArgs.Empty);
+                };
                 events.OnRequestGoFullScreen += requestNativeFullScreen;
                 events.OnRequestLeaveFullScreen += requestNativeWindowed;
+                events.OnRequestContainerMinimize += requestContainerMinimize;
             }
     }
+
+    internal void EnterNativeFullScreen()
+    {
+        if (!nativeFullScreen || baseDisposed || client is null) return;
+        try
+        {
+            var rdp = (MSTSCLib.IMsRdpClient)client;
+            if (rdp.Connected != 1) return;
+            rdp.FullScreen = true;
+            // Some client versions raise OnRequestGoFullScreen for this property
+            // change and some simply update the property. Ensure the container
+            // spans the local displays in either case.
+            if (!containerFullScreenActive)
+            {
+                containerFullScreenActive = true;
+                NativeFullScreenRequested?.Invoke(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Write("Native RDP fullscreen could not be restored", ex);
+            NativeFullScreenFailed?.Invoke(this, EventArgs.Empty);
+            throw;
+        }
+    }
+
     public void ConfigureConnection(string host, string username, string password, int port = 3389, RdpConnectionOptions? options = null, string? gatewayPassword = null)
     {
         if (string.IsNullOrWhiteSpace(host)) throw new ArgumentException("An RDP host is required.");
@@ -634,6 +669,7 @@ public sealed class RdpActiveXHost : AxHost
                 () => Interlocked.Exchange(ref teardownWatchdog, null)?.Dispose(),
                 () => { if (rdpEvents is not null && requestNativeFullScreen is not null) rdpEvents.OnRequestGoFullScreen -= requestNativeFullScreen; requestNativeFullScreen = null; },
                 () => { if (rdpEvents is not null && requestNativeWindowed is not null) rdpEvents.OnRequestLeaveFullScreen -= requestNativeWindowed; requestNativeWindowed = null; },
+                () => { if (rdpEvents is not null && requestContainerMinimize is not null) rdpEvents.OnRequestContainerMinimize -= requestContainerMinimize; requestContainerMinimize = null; },
                 () => { if (rdpEvents is not null && nativeFullScreenConnected is not null) rdpEvents.OnConnected -= nativeFullScreenConnected; nativeFullScreenConnected = null; },
                 () => Interlocked.Exchange(ref rdpEventSubscriptions, null)?.Dispose(ReportCleanupFailure),
                 () => rdpEvents = null,

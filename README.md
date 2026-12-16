@@ -4,7 +4,7 @@ Manage remote connections in one Windows desktop application. Organize servers i
 
 ## Download
 
-Get [WayPoint Connection Manager 0.1.41](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.41).
+Get [WayPoint Connection Manager 0.1.42](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.42).
 
 | Package | Getting started |
 | --- | --- |

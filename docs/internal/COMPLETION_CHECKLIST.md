@@ -176,3 +176,12 @@ SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
 - [x] Release solution builds with zero warnings/errors; installer, portable archive, source archive and Velopack update assets are packaged and SHA-256 checked against the published assets.
 - [ ] Owner validation of the exported ZIP and RDP launch, and fresh Windows install/uninstall, remains external. Installer remains unsigned.
 - Distribution assets: WayPoint-0.1.41-source.zip, WayPoint-0.1.41-win-x64-portable.zip, WayPoint-0.1.41-win-x64-Setup.exe and Velopack update package/feed, with SHA-256 sidecars.
+
+## Release 0.1.42 — multi-monitor RDP window behavior
+
+- [x] RDP tree and session context menus call the action **Connect across all monitors**.
+- [x] Handle the RDP ActiveX container-minimize event by minimizing the detached WayPoint window. Restoring or maximizing re-enters native fullscreen on the current ActiveX session; the session is not disconnected or relaunched.
+- [x] RDP ActiveX fullscreen property is reasserted when the user maximizes after returning to windowed mode. Event subscriptions are removed during control disposal.
+- [x] Release solution builds with zero warnings/errors using the already-generated Windows RDP interop wrappers.
+- [ ] Owner verification of minimize, taskbar restore, maximize, return-to-windowed and multi-monitor layout on a live RDP server remains external.
+- Distribution assets: WayPoint-0.1.42-source.zip, WayPoint-0.1.42-win-x64-portable.zip, WayPoint-0.1.42-win-x64-Setup.exe and Velopack update package/feed, with SHA-256 sidecars. Installer remains unsigned.

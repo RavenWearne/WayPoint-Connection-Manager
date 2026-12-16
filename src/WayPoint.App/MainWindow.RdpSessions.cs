@@ -136,11 +136,15 @@ public partial class MainWindow
                 var activeHost = host;
                 if (allMonitors && sessionWindow is not null)
                 {
-                    var presentation = new RdpMultiMonitorWindow(sessionWindow);
+                    var presentation = new RdpMultiMonitorWindow(sessionWindow, activeControl.EnterNativeFullScreen);
                     activeControl.NativeFullScreenRequested += enabled =>
                     {
                         if (!detachedWindowClosed) presentation.SetFullScreen(enabled);
                     };
+                    activeControl.NativeMinimizeRequested += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!detachedWindowClosed) presentation.MinimizeFromRemoteToolbar();
+                    }));
                 }
                 activeControl.NativeFullScreenFailed += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
                     WayPointMessageDialog.Show(sessionWindow ?? this, "The remote session connected, but the Windows control could not enter native fullscreen. The session remains available in this window.", "RDP fullscreen", MessageBoxButton.OK, MessageBoxImage.Warning)));
