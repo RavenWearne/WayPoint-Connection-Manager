@@ -2,7 +2,7 @@
 
 ## Current status
 
-Source version 0.1.34 is in an uncommitted remediation state. Current-source Release build, workspace smoke suite, isolated SQL integration suite against only `(localdb)\WayPointMRemoteTest` / `WayPointMRemoteTestDb`, and NuGet vulnerability scan all passed. SQL coverage includes CRUD/archive/restore, conflict checks, independent writers, revision interleavings, and depth boundaries; credential-write cases requiring a private root key were skipped because the approved fixture retains mRemoteNG's public default key. A self-contained current-source portable ZIP and unsigned per-user installer are published in the private GitHub v0.1.34 pilot release. Portable allowlist, exact locked SNI license, sidecar, entry hashes, executable version, and installer payload notices/license were checked directly. The PowerShell verifier could not run under the effective Restricted policy. Hosted SQL CI, Azure, live endpoints, Windows UI/display and install/uninstall validation remain open. Distributor/end-user terms still need review before external distribution. No production database was accessed.
+Source version 0.1.35 is published on the public GitHub repository. The Release app and smoke-test project compile with zero warnings and errors. This release fixes SQL move refresh, adds local/SQL natural sorting, and adds connection-tree drag auto-scroll. The 0.1.35 test suites and database mutation path were not run for this release task; previous 0.1.34 SQL and smoke results are historical evidence only. Azure multi-user, hosted SQL CI, live endpoints, Windows UI/display and installer install/uninstall validation remain open. No production database was accessed.
 
 The SQL tree polls the schema-v5 singleton revision every 10 seconds. A set-based `tblCons` trigger advances it in the same transaction as each insert, update or delete, including changes from another SQL client. WayPoint reloads only after a revision change and preserves search, selection, and expanded folders. A failed background refresh retains the last good tree and suspends writes. Cached RDP session credentials remain in memory across unrelated refreshes and are invalidated if protocol, endpoint, effective credentials, or effective RDP settings change. `SqlWorkspaceTreeLoader` now owns SQL tree reads and connection-list-key fallback resolution outside `MainWindow`; smoke checks cover remembered-key acceptance/rejection, confirmed default-key fallback, locked trees, and user-entered keys. Refresh updates compare-and-swap against the captured immutable workspace context so a stale read cannot replace a newer key snapshot.
 
@@ -10,14 +10,14 @@ The SQL writer uses targeted parameterized statements, transactions, app locks, 
 
 ## Remaining offline work
 
-The following current-source checks now have local evidence; external gates remain:
+The following offline evidence was collected for 0.1.34 and remains historical; external gates remain:
 
 - **VNC, schema and SQL input:** current smoke cases pass for hostile framebuffer/rectangle/Zlib limits, SQL archive metadata, fractional ports and cross-auth credentials. Computed-column rollback is in hosted SQL CI, which remains pending.
 - **SQL safety:** the approved isolated integration suite passes targeted CRUD, stale-key/create-update rejection, concurrency, archive/restore, refresh interleavings, and depth 256. New credential writes and archive-credential restore require a private key, so those fixture cases are skipped for the approved default-key database.
 - **Reader and search:** current smoke suite passes strict SQL port/table checks, immutable snapshot search and the 50,000-node diagnostic. A Windows dispatcher responsiveness check remains.
 - **Local recovery and UI:** current smoke suite passes recovery-path guards and journal restore; the dangling-symlink subcase was skipped because Windows denied symlink creation. Message-dialog and ComboBox mouse/keyboard behavior still need manual Windows verification.
 - **Distribution:** the packager copies the exact locked SNI runtime license and the verifier checks its hash. Microsoft's distributor/end-user terms and indemnification still require review; the RemoteViewing WPF MIT metadata versus upstream BSD-2-Clause/zlib provenance remains unresolved.
-- **Release:** current-source build, tests and self-contained portable ZIP are complete. The ZIP's membership/version/hash were checked directly; the packaging verifier script remains blocked by PowerShell Restricted policy. Hosted checks, branch protection, Windows UI/endpoint validation, and license-term review remain open. The source tree is uncommitted.
+- **Release:** the 0.1.34 build, tests and self-contained portable ZIP were completed. Version 0.1.35 package identities and verification are recorded in `COMPLETION_CHECKLIST.md`.
 
 Current test projects also lack automated UI coverage for actual multi-monitor placement, dialog interaction and drag/drop visuals. These user-visible Windows behaviors still require the owner's display validation.
 
@@ -49,10 +49,10 @@ The following results belong to earlier 0.1.34 snapshots. They are retained as e
 - Source UI text review found and corrected mojibake in dynamic menu labels, connection descriptions, and session status messages; a source scan confirms these bad sequences are gone. Static accessibility review confirms keyboard shortcuts, visible focus styling, control names/labels, and PerMonitorV2 manifest awareness; the user confirms light and dark appearance.
 - Documentation review corrected obsolete Settings navigation and the old SQL read-only description. README, installation, architecture, roadmap and release notes now describe current SQL writes, sole-writer limits, refresh behavior and RDP approval prompts; the packaged README and installation guide were checked directly from the ZIP.
 - NuGet vulnerability scan: no vulnerable packages reported from configured sources.
-- Current-source portable pilot: `artifacts/WayPoint-0.1.34-github-pilot-win-x64-portable.zip`; SHA-256 `68ADFA58E9545BAD83C52B25199CCC96F37D62F4C61EFB0679BC3A2A5F37D771`.
-- Current unsigned per-user installer: `artifacts/WayPoint-0.1.34-win-x64-Setup.exe`; SHA-256 `791C23B08D0C8C8D338F229CF5085B05E0DE3945B3E3211F076C9EA9B32B28EA`. Authenticode status is NotSigned. Neither setup installation nor uninstallation has been manually validated.
-- The current remediation changes are not committed. A clean single-snapshot source commit is being prepared for the private GitHub repository; environment and license gates remain open.
+- Historical 0.1.34 portable package: `artifacts/WayPoint-0.1.34-github-pilot-win-x64-portable.zip`; SHA-256 `68ADFA58E9545BAD83C52B25199CCC96F37D62F4C61EFB0679BC3A2A5F37D771`.
+- Historical 0.1.34 unsigned per-user installer: `artifacts/WayPoint-0.1.34-win-x64-Setup.exe`; SHA-256 `791C23B08D0C8C8D338F229CF5085B05E0DE3945B3E3211F076C9EA9B32B28EA`. Authenticode status is NotSigned. Neither setup installation nor uninstallation was manually validated.
+- The 0.1.35 source commit and public release assets are recorded in `COMPLETION_CHECKLIST.md`; environment and license gates remain open.
 
-Newest older owner-validation snapshot (historical): `artifacts/WayPoint-0.1.34-owner-testguide2-win-x64-portable.zip`; SHA-256 `BC4FC93BD16380252D6AC9C4A2C591348F8D02C738B94082EC6E7E65BCC6FBAA`. Its sidecar matches, but the ZIP has six entries and lacks the SNI license required by the current seven-file verifier. Use the current-source pilot package above instead.
+Newest older owner-validation snapshot (historical): `artifacts/WayPoint-0.1.34-owner-testguide2-win-x64-portable.zip`; SHA-256 `BC4FC93BD16380252D6AC9C4A2C591348F8D02C738B94082EC6E7E65BCC6FBAA`. Its sidecar matches, but the ZIP has six entries and lacks the SNI license. Use the 0.1.35 release package instead.
 
 These results do not establish production compatibility, multi-user Azure behavior, or live RDP endpoint behavior.

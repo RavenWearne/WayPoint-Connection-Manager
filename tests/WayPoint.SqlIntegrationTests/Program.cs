@@ -5,8 +5,23 @@ using System.Security.Cryptography;
 using Microsoft.Data.SqlClient;
 using WayPoint.App;
 
-if (args.Length > 0 && (args.Length != 1 || !string.Equals(args[0], "--schema-only", StringComparison.Ordinal)))
-    throw new ArgumentException("The only supported option is --schema-only.", nameof(args));
+if (args.Length > 0 && (args.Length != 1 ||
+    !string.Equals(args[0], "--schema-only", StringComparison.Ordinal) &&
+    !string.Equals(args[0], "--ui-move-refresh", StringComparison.Ordinal) &&
+    !string.Equals(args[0], "--cleanup-ui-move-refresh", StringComparison.Ordinal)))
+    throw new ArgumentException("Supported options are --schema-only, --ui-move-refresh, and --cleanup-ui-move-refresh.", nameof(args));
+
+if (args.Length == 1 && string.Equals(args[0], "--ui-move-refresh", StringComparison.Ordinal))
+{
+    await SqlWorkspaceMoveRefreshUiProbe.RunAsync();
+    return;
+}
+
+if (args.Length == 1 && string.Equals(args[0], "--cleanup-ui-move-refresh", StringComparison.Ordinal))
+{
+    await SqlWorkspaceMoveRefreshUiProbe.CleanupAbandonedAsync();
+    return;
+}
 
 var validSyntheticSchema = PreparedSchemaReport();
 Require(SqlWorkspaceSchemaManager.HasValidPreparedSchema(validSyntheticSchema),

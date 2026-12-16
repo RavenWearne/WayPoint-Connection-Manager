@@ -295,6 +295,7 @@ public sealed class SqlConnectionReader
             {
                 Id = id,
                 SqlConstantId = constantId,
+                SqlParentId = row["ParentID"] is DBNull ? null : Convert.ToString(row["ParentID"], CultureInfo.InvariantCulture),
                 SqlRowVersion = Has(row, "WayPointRowVersion") && row["WayPointRowVersion"] is byte[] version ? version.ToArray() : null,
                 SqlWorkspaceIdentity = workspaceIdentity,
                 SqlInheritPassword = Bool(row, "InheritPassword"), SqlInheritGatewayPassword = Bool(row, "InheritRDGatewayPassword"),

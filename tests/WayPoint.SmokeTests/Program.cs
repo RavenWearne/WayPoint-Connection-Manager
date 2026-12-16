@@ -3979,6 +3979,11 @@ sealed class FakeSqlWorkspaceMutationWriter : ISqlWorkspaceMutationWriter
         SqlCredentialWriteInput credentialInput, CancellationToken cancellationToken) => CompleteWriteAsync(cancellationToken);
     public Task UpdateAsync(ConnectionNode node, string actor, CancellationToken cancellationToken) => CompleteWriteAsync(cancellationToken);
     public Task MoveAsync(ConnectionNode node, ConnectionNode? destination, int position, string actor, CancellationToken cancellationToken) => CompleteWriteAsync(cancellationToken);
+    public async Task<bool> SortAlphanumericallyAsync(IReadOnlyList<ConnectionNode> roots, string actor, CancellationToken cancellationToken)
+    {
+        await CompleteWriteAsync(cancellationToken);
+        return true;
+    }
     public async Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken)
     {
         await CompleteWriteAsync(cancellationToken);

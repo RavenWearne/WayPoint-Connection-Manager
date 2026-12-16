@@ -2,7 +2,7 @@
 
 ## Install or run
 
-Download version 0.1.34 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.34).
+Download version 0.1.35 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.35).
 
 Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
 

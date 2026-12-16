@@ -7,6 +7,7 @@ internal interface ISqlWorkspaceMutationWriter
         SqlCredentialWriteInput credentialInput, CancellationToken cancellationToken);
     Task UpdateAsync(ConnectionNode node, string actor, CancellationToken cancellationToken);
     Task MoveAsync(ConnectionNode node, ConnectionNode? destination, int position, string actor, CancellationToken cancellationToken);
+    Task<bool> SortAlphanumericallyAsync(IReadOnlyList<ConnectionNode> roots, string actor, CancellationToken cancellationToken);
     Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken);
     Task<int> RestoreAsync(SqlArchiveBatch archiveBatch, string actor, CancellationToken cancellationToken);
 }
@@ -110,6 +111,9 @@ internal sealed class SqlWorkspaceMutationWriterAdapter(SqlConnectionWriter writ
 
     public Task MoveAsync(ConnectionNode node, ConnectionNode? destination, int position, string actor, CancellationToken cancellationToken) =>
         writer.MoveAsync(node, destination, position, actor, cancellationToken);
+
+    public Task<bool> SortAlphanumericallyAsync(IReadOnlyList<ConnectionNode> roots, string actor, CancellationToken cancellationToken) =>
+        writer.SortAlphanumericallyAsync(roots, actor, cancellationToken);
 
     public Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken) =>
         writer.DeleteSubtreeAsync(selected, actor, cancellationToken);

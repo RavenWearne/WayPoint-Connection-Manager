@@ -18,6 +18,7 @@ public sealed class ConnectionNode : INotifyPropertyChanged
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
     public Guid Id { get; init; } = Guid.NewGuid();
     [JsonIgnore] public string? SqlConstantId { get; set; }
+    [JsonIgnore] public string? SqlParentId { get; set; }
     [JsonIgnore] public byte[]? SqlRowVersion { get; set; }
     [JsonIgnore] public string? SqlWorkspaceIdentity { get; set; }
     [JsonIgnore] public ConnectionNode? SqlOriginalNode { get; set; }
@@ -465,17 +466,23 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         get => selected;
         set
         {
-            if (ReferenceEquals(selected, value)) return;
-            if (selected is not null)
+            // Updating IsSelected can synchronously raise Tree_SelectionChanged,
+            // which re-enters this setter and may clear the backing field before
+            // this invocation resumes. Keep the old/new nodes and projection map
+            // stable across those WPF notifications.
+            ConnectionNode? previousSelection = selected;
+            if (ReferenceEquals(previousSelection, value)) return;
+            Dictionary<Guid, ConnectionNode> projectionFolders = filteredProjectionFolders;
+            if (previousSelection is not null)
             {
-                selected.IsSelected = false;
-                if (filteredProjectionFolders.TryGetValue(selected.Id, out var previousProjection)) previousProjection.IsSelected = false;
+                previousSelection.IsSelected = false;
+                if (projectionFolders.TryGetValue(previousSelection.Id, out var previousProjection)) previousProjection.IsSelected = false;
             }
             selected = value;
-            if (selected is not null)
+            if (value is not null)
             {
-                selected.IsSelected = true;
-                if (filteredProjectionFolders.TryGetValue(selected.Id, out var currentProjection)) currentProjection.IsSelected = true;
+                value.IsSelected = true;
+                if (projectionFolders.TryGetValue(value.Id, out var currentProjection)) currentProjection.IsSelected = true;
             }
             Changed(); Changed(nameof(DetailName)); detailNotes = selected?.Notes ?? ""; Changed(nameof(DetailInfo)); Changed(nameof(DetailNotes)); CommandManager.InvalidateRequerySuggested();
         }
@@ -489,6 +496,30 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     {
         if (IsSqlWorkspace) return;
         connectionRepository.SaveViewState(Flatten(roots).Where(node => node.IsFolder && node.IsExpanded).Select(node => node.Id), Selected?.Id);
+    }
+    public bool SortConnectionsAlphanumerically()
+    {
+        EnsureWorkspaceWritable();
+        var plan = ConnectionTreeSorter.CreatePlan(roots);
+        var changedGroups = plan.Groups.Where(group => group.NeedsSorting).ToArray();
+        if (changedGroups.Length == 0) return false;
+
+        try
+        {
+            foreach (var group in changedGroups)
+                ConnectionTreeSorter.ApplyGroupOrder(group.Items, group.SortedOrder);
+            Persist();
+        }
+        catch
+        {
+            foreach (var group in changedGroups)
+                ConnectionTreeSorter.ApplyGroupOrder(group.Items, group.CurrentOrder);
+            Refilter();
+            throw;
+        }
+
+        Refilter();
+        return true;
     }
     public string DetailNotes
     {

@@ -44,6 +44,11 @@ public partial class MainWindow : Window
     private bool sqlRefreshFailed;
     private string? sqlWorkspaceRevision;
     private readonly System.Windows.Threading.DispatcherTimer sqlAutoRefreshTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly System.Windows.Threading.DispatcherTimer treeDragAutoScrollTimer = new() { Interval = TimeSpan.FromMilliseconds(70) };
+    private const double TreeDragAutoScrollEdge = 34;
+    private Guid? treeDragSourceId;
+    private System.Windows.Point treeDragPosition;
+    private int treeDragScrollDirection;
     private bool shutdownInProgress;
     private WindowState preFullscreenState = WindowState.Normal;
     private readonly ApplicationSettingsStore settingsStore = new(WorkspacePaths.File("settings.json"));
@@ -164,6 +169,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         sqlAutoRefreshTimer.Tick += SqlAutoRefreshTimer_Tick;
         sqlAutoRefreshTimer.Start();
+        treeDragAutoScrollTimer.Tick += TreeDragAutoScrollTimer_Tick;
         ApplyMenuIcons();
         WindowCloseButton.PreviewMouseLeftButtonDown += (_, e) => { e.Handled = true; Close(); };
         ConnectionTree.PreviewMouseDown += Tree_PreviewMouseDown;
@@ -201,6 +207,7 @@ public partial class MainWindow : Window
         Closing += MainWindow_Closing;
         Closed += (_, _) =>
         {
+            StopTreeDragAutoScroll();
             sqlWorkspaceSwitchAttempts.Invalidate();
             AdvanceSqlWorkspaceGeneration();
             InvalidatePendingSqlRefreshPublications();
@@ -662,6 +669,7 @@ public partial class MainWindow : Window
             var value when value.StartsWith("Export", StringComparison.OrdinalIgnoreCase) => "\uE8B6",
             var value when value.StartsWith("Expand", StringComparison.OrdinalIgnoreCase) => "\uE70D",
             var value when value.StartsWith("Collapse", StringComparison.OrdinalIgnoreCase) => "\uE70E",
+            var value when value.StartsWith("Sort connections", StringComparison.OrdinalIgnoreCase) => "\uE8CB",
             var value when value.StartsWith("Undo", StringComparison.OrdinalIgnoreCase) => "\uE7A7",
             _ => "\uE8A5"
         };
@@ -956,7 +964,14 @@ public partial class MainWindow : Window
         if (Math.Abs(point.X - dragOrigin.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(point.Y - dragOrigin.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         if (FindTreeItem(e.OriginalSource as DependencyObject) is not TreeViewItem item || item.DataContext is not ConnectionNode node) return;
         viewModel.Selected = node;
-        DragDrop.DoDragDrop(item, node.Id, DragDropEffects.Move);
+        treeDragSourceId = node.Id;
+        try { DragDrop.DoDragDrop(item, node.Id, DragDropEffects.Move); }
+        finally
+        {
+            StopTreeDragAutoScroll();
+            ClearDropPreview();
+            treeDragSourceId = null;
+        }
     }
     private void Tree_DragOver(object sender, System.Windows.DragEventArgs e)
     {
@@ -965,19 +980,35 @@ public partial class MainWindow : Window
         {
             ClearDropPreview(); e.Effects = DragDropEffects.None; return;
         }
+        var sourceId = (Guid)e.Data.GetData(typeof(Guid))!;
+        treeDragSourceId = sourceId;
+        treeDragPosition = e.GetPosition(tree);
+        e.Effects = UpdateTreeDropPreview(tree, treeDragPosition, sourceId, e.OriginalSource as DependencyObject)
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        UpdateTreeDragAutoScroll(tree, treeDragPosition);
+    }
+    private bool UpdateTreeDropPreview(TreeView tree, System.Windows.Point point, Guid sourceId, DependencyObject? hitTarget)
+    {
+        if (viewModel.FindById(sourceId) is not { } source)
+        {
+            ClearDropPreview(stopAutoScroll: false);
+            return false;
+        }
 
-        var targetItem = FindTreeItem(e.OriginalSource as DependencyObject);
+        viewModel.Selected = source;
+        var targetItem = FindTreeItem(hitTarget);
         if (targetItem?.DataContext is ConnectionNode target)
         {
             var header = targetItem.Template?.FindName("HeaderSurface", targetItem) as FrameworkElement;
+            double headerY = header is null ? 0 : tree.TranslatePoint(point, header).Y;
             double fraction = TreeDropPlacementResolver.GetVerticalFraction(
-                header is null ? 0.5 : e.GetPosition(header).Y,
+                header is null ? 0.5 : headerY,
                 header?.ActualHeight ?? 0);
             var placement = TreeDropPlacementResolver.Resolve(target.IsFolder, fraction);
-            viewModel.Selected = viewModel.FindById((Guid)e.Data.GetData(typeof(Guid))!);
             if (!viewModel.CanMoveSelectedToDropTarget(target.Id, placement))
             {
-                ClearDropPreview(); e.Effects = DragDropEffects.None; return;
+                ClearDropPreview(stopAutoScroll: false); return false;
             }
             if (!ReferenceEquals(activeDropNode, target) && activeDropNode is not null) activeDropNode.DropPlacement = TreeDropPlacement.None;
             activeDropNode = target; activeDropPlacement = placement; target.DropPlacement = placement;
@@ -986,21 +1017,79 @@ public partial class MainWindow : Window
             else
                 TreeInsertionIndicator.Visibility = Visibility.Collapsed;
             TreeRootDropHint.Visibility = Visibility.Collapsed;
-            e.Effects = DragDropEffects.Move;
+            return true;
         }
         else
         {
-            viewModel.Selected = viewModel.FindById((Guid)e.Data.GetData(typeof(Guid))!);
             if (!viewModel.CanMoveSelectedToDropTarget(null, TreeDropPlacement.AppendRoot))
             {
-                ClearDropPreview(); e.Effects = DragDropEffects.None; return;
+                ClearDropPreview(stopAutoScroll: false); return false;
             }
             if (activeDropNode is not null) activeDropNode.DropPlacement = TreeDropPlacement.None;
             activeDropNode = null; activeDropPlacement = TreeDropPlacement.AppendRoot;
             TreeInsertionIndicator.Visibility = Visibility.Collapsed;
             TreeRootDropHint.Visibility = Visibility.Visible;
-            e.Effects = DragDropEffects.Move;
+            return true;
         }
+    }
+    private void UpdateTreeDragAutoScroll(TreeView tree, System.Windows.Point point)
+    {
+        if (point.X < 0 || point.X > tree.ActualWidth || point.Y < 0 || point.Y > tree.ActualHeight)
+        {
+            StopTreeDragAutoScroll();
+            return;
+        }
+
+        int direction = point.Y < TreeDragAutoScrollEdge ? -1
+            : point.Y > tree.ActualHeight - TreeDragAutoScrollEdge ? 1
+            : 0;
+        if (direction == 0)
+        {
+            StopTreeDragAutoScroll();
+            return;
+        }
+
+        treeDragScrollDirection = direction;
+        if (!treeDragAutoScrollTimer.IsEnabled) treeDragAutoScrollTimer.Start();
+    }
+    private void TreeDragAutoScrollTimer_Tick(object? sender, EventArgs e)
+    {
+        if (treeDragSourceId is not Guid sourceId || treeDragScrollDirection == 0 || !ConnectionTree.IsLoaded)
+        {
+            StopTreeDragAutoScroll();
+            return;
+        }
+
+        if (treeDragPosition.X < 0 || treeDragPosition.X > ConnectionTree.ActualWidth ||
+            treeDragPosition.Y < 0 || treeDragPosition.Y > ConnectionTree.ActualHeight)
+        {
+            ClearDropPreview();
+            return;
+        }
+
+        var scrollViewer = FindVisualChild<ScrollViewer>(ConnectionTree);
+        if (scrollViewer is null)
+        {
+            StopTreeDragAutoScroll();
+            return;
+        }
+
+        double previousOffset = scrollViewer.VerticalOffset;
+        if (treeDragScrollDirection < 0) scrollViewer.LineUp(); else scrollViewer.LineDown();
+        ConnectionTree.UpdateLayout();
+        if (Math.Abs(scrollViewer.VerticalOffset - previousOffset) < 0.001)
+        {
+            StopTreeDragAutoScroll();
+            return;
+        }
+
+        var hitTarget = ConnectionTree.InputHitTest(treeDragPosition) as DependencyObject;
+        _ = UpdateTreeDropPreview(ConnectionTree, treeDragPosition, sourceId, hitTarget);
+    }
+    private void StopTreeDragAutoScroll()
+    {
+        treeDragScrollDirection = 0;
+        treeDragAutoScrollTimer.Stop();
     }
     private void Tree_DragLeave(object sender, System.Windows.DragEventArgs e)
     {
@@ -1070,12 +1159,25 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ClearDropPreview()
+    private void ClearDropPreview(bool stopAutoScroll = true)
     {
+        if (stopAutoScroll) StopTreeDragAutoScroll();
         if (activeDropNode is not null) activeDropNode.DropPlacement = TreeDropPlacement.None;
         activeDropNode = null; activeDropPlacement = TreeDropPlacement.None;
         TreeInsertionIndicator.Visibility = Visibility.Collapsed;
         TreeRootDropHint.Visibility = Visibility.Collapsed;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        int childCount = VisualTreeHelper.GetChildrenCount(root);
+        for (int index = 0; index < childCount; index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match) return match;
+            if (FindVisualChild<T>(child) is { } descendant) return descendant;
+        }
+        return null;
     }
 
     private void ShowTreeInsertionIndicator(TreeView tree, FrameworkElement header, TreeDropPlacement placement)
@@ -1201,8 +1303,58 @@ public partial class MainWindow : Window
         menu.Items.Add(CreateContextMenuAction("Expand all folders", (_, _) => SetAllFoldersExpanded(true)));
         menu.Items.Add(CreateContextMenuAction("Collapse all folders", (_, _) => SetAllFoldersExpanded(false)));
         menu.Items.Add(new Separator());
+        var sortConnections = CreateContextMenuAction("Sort connections alphanumerically", SortConnectionsAlphanumerically_Click);
+        sortConnections.IsEnabled = viewModel.IsSqlWorkspace ? viewModel.IsSqlWorkspaceWritable : viewModel.StorageWritable;
+        menu.Items.Add(sortConnections);
+        menu.Items.Add(new Separator());
         menu.Items.Add(CreateContextMenuAction("Refresh connections", RefreshConnections_Click));
         menu.IsOpen = true;
+    }
+    private async void SortConnectionsAlphanumerically_Click(object sender, RoutedEventArgs e)
+    {
+        if (!viewModel.IsSqlWorkspace)
+        {
+            try { _ = viewModel.SortConnectionsAlphanumerically(); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
+            {
+                DiagnosticLog.Write("Local connection tree sort failed", ex);
+                WayPointMessageDialog.Show(this, ex.Message, "Sort connections failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            return;
+        }
+
+        if (!viewModel.IsSqlWorkspaceWritable) return;
+        long generation = sqlWorkspaceGeneration.Current;
+        var roots = viewModel.AllRoots.ToArray();
+        try
+        {
+            var mutation = await sqlWorkspaceMutations.ExecuteAsync(generation,
+                (writer, cancellationToken) => writer.SortAlphanumericallyAsync(roots, Environment.UserName, cancellationToken),
+                cancellationToken: CancellationToken.None,
+                refreshOverride: (changed, expectedGeneration) => changed
+                    ? ReloadSqlWorkspaceAfterWriteAsync(expectedGeneration: expectedGeneration)
+                    : Task.FromResult(true));
+            if (!mutation.WorkspaceCurrent || generation != sqlWorkspaceGeneration.Current || !mutation.RefreshSucceeded)
+                SuspendSqlWorkspaceAfterCommittedMutation("SQL alphanumeric sort", generation);
+        }
+        catch (SqlWorkspaceMutationRefreshException ex)
+        {
+            SuspendSqlWorkspaceAfterCommittedMutation("SQL alphanumeric sort", generation, ex);
+        }
+        catch (Exception ex) when (ex is TimeoutException or SqlException or IOException)
+        {
+            SuspendSqlWorkspaceAfterUnconfirmedMutation("SQL alphanumeric sort", ex, generation);
+        }
+        catch (Exception ex) when (ex is DBConcurrencyException or InvalidOperationException or InvalidDataException or ArgumentException)
+        {
+            if (generation != sqlWorkspaceGeneration.Current) return;
+            DiagnosticLog.Write("SQL alphanumeric sort was rejected", ex);
+            WayPointMessageDialog.Show(this, ex.Message, "Sort connections failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            SuspendSqlWorkspaceAfterUnconfirmedMutation("SQL alphanumeric sort", ex, generation);
+        }
     }
     private void SetAllFoldersExpanded(bool expanded)
     {

@@ -1,10 +1,20 @@
 # WayPoint completion checklist
 
-## Current source 0.1.34
+## Current source 0.1.35
+
+- [x] Fix the SQL folder/connection move refresh error and preserve selection during WPF selection notifications.
+- [x] Add natural alphanumeric sorting for local and SQL sibling groups, using the existing transactional SQL move procedure and rowversion checks.
+- [x] Add timer-driven drag auto-scroll at the connection tree's top and bottom edges; update the drop preview as rows scroll.
+- [x] Compile the full Release solution with zero warnings or errors. This release task did not run the test suites or connect to a database.
+- [x] Build the 0.1.35 self-contained portable ZIP and unsigned per-user installer; verify the app version, portable allowlist, exact locked SNI license, checksum sidecars, and installer signature status. Installer install/uninstall remains untested.
+- [x] Prepare the public 0.1.35 source archive from the tagged source commit and provide its checksum sidecar.
+- [ ] Continue the Azure, hosted CI, live endpoint/display and installer install/uninstall validation gates.
+
+## Historical source 0.1.34
 
 ### Code-review remediation and current verification
 
-- [x] Re-run H15 VNC close/cancellation coverage and VNC framebuffer, rectangle and persistent-Zlib bounds on current source; the full smoke suite passes. Verify teardown on a real VNC endpoint during Windows pilot testing.
+- [x] Re-run H15 VNC close/cancellation coverage and VNC framebuffer, rectangle and persistent-Zlib bounds on 0.1.34; the full smoke suite passed. Verify teardown on a real VNC endpoint during Windows endpoint testing.
 - [x] Verify SQL archive identity/collation, computed-column schema checks, fractional/out-of-range port handling, cross-auth credential preservation and Quick Connect gateway dependency behavior in current smoke coverage. Computed-column rollback remains in hosted disposable SQL CI.
 - [ ] Build and run the GUID-scoped SQL CI harness on its hosted Windows runner, including timeout cleanup and the 50,000/50,001-row boundary case.
 - [x] Verify async search latest-wins/cancellation, snapshot isolation, selection/mode preservation and the 50,000-row diagnostic. A Windows dispatcher/UI responsiveness check is still required before claiming interactive responsiveness at that scale.
@@ -43,7 +53,7 @@
 - [x] Add 5,000/50,000-row synthetic SQL read/map timing coverage and remove per-cell async null checks from bounded materialization; record read-only tree-load and scoped create/edit/move/archive-delete/restore timing baselines on the approved LocalDB fixture. Representative large SQL/network, concurrent mutation and UI responsiveness measurements remain open.
 - [ ] Re-run Windows UI, real RDP/SSH endpoint and Azure listener checks; these changes have only been build/smoke/isolated-SQL verified.
 - [ ] Verify trusted/untrusted RDP certificate prompts and separate RD Gateway credentials on authorized Windows endpoints.
-- [x] Build a current-source 0.1.34 self-contained win-x64 portable ZIP and per-user installer. Direct inspection verified the ZIP seven-file allowlist, exact locked SNI license, sidecar, entry hashes, executable version, and Velopack payload notices/license. The PowerShell verifier could not run under the effective Restricted policy. Installer is unsigned and install/uninstall is not yet tested. Hosted, Azure, Windows endpoint and legal gates remain open.
+- [x] Build the historical 0.1.34 self-contained win-x64 portable ZIP and per-user installer. Direct inspection verified its seven-file allowlist, exact locked SNI license, sidecar, entry hashes, executable version, and Velopack payload notices/license. The PowerShell verifier could not run under the effective Restricted policy. Installer is unsigned and install/uninstall was not tested.
 
 ### Completed in the source audit
 
@@ -85,14 +95,14 @@
 - [x] Correct mojibake in dynamic menu, connection description, and session status text discovered during source review.
 - [x] Generate RDP COM metadata from the installed Windows type library at build time, embed required interfaces in WayPoint, and remove the undocumented checked-in interop binary.
 - [x] Review PerMonitorV2 manifest, keyboard shortcuts, focus visuals, and automation names/labels in source; user confirms light and dark appearance.
-- [x] Build a current-source 0.1.34 self-contained win-x64 portable ZIP and per-user installer. Direct inspection verified the ZIP seven-file allowlist, exact locked SNI license, sidecar, entry hashes, executable version, and Velopack payload notices/license. The PowerShell verifier could not run under the effective Restricted policy. Installer is unsigned and install/uninstall is not yet tested. Hosted, Azure, Windows endpoint and legal gates remain open.
+- [x] Build and inspect the historical 0.1.34 self-contained win-x64 portable ZIP and per-user installer. The current release assets are listed below.
 
 ### Remaining work that can be done offline
 
 - [x] Create an owner-validation portable package from the then-current source for Windows/Azure checks; its artifact is retained as an earlier snapshot after the stale-key credential-write fix.
 - [x] Historical owner-validation snapshot with the VNC shutdown fix and Windows guide: `artifacts/WayPoint-0.1.34-owner-testguide-win-x64-portable.zip`, SHA-256 `CCDD81B21940C70AECFF4BE3B79791CF63225FDC9C7E1CEFCFD751650F245B3D`. Its then-current six-file allowlist was verified at creation. It predates the current verifier and is not a current or final package.
 - [x] Document RDP interop generation provenance; embed COM metadata so the generated wrapper is not redistributed as a separate DLL. A clean-output Release build regenerated the wrapper successfully with the documented AxImp prerequisite; a separate clean-machine build remains unverified. Third-party notices are included in the portable build.
-- [ ] Capture the updated source tree as a clean, reproducible release commit after code and environment gates are closed; the current working tree contains uncommitted remediation changes.
+- [x] Capture the 0.1.35 release source as a clean, reproducible commit on the public repository's main branch.
 
 ### External validation gates
 
@@ -111,16 +121,19 @@ The current per-user installer is unsigned and still requires Windows installati
 
 See PROJECT_COMPLETION_GOAL.md for the complete scope, PROJECT_AUDIT.md for the deployment summary, and CODE_REVIEW.md for detailed findings and acceptance criteria.
 
-Current-source portable pilot: `artifacts/WayPoint-0.1.34-github-pilot-win-x64-portable.zip`<br>
-SHA-256: `68ADFA58E9545BAD83C52B25199CCC96F37D62F4C61EFB0679BC3A2A5F37D771`<br>
+Current portable package: `artifacts/WayPoint-0.1.35-win-x64-portable.zip`<br>
+Checksum: `artifacts/WayPoint-0.1.35-win-x64-portable.zip.sha256`<br>
 
-Current per-user installer: `artifacts/WayPoint-0.1.34-win-x64-Setup.exe`<br>
-SHA-256: `791C23B08D0C8C8D338F229CF5085B05E0DE3945B3E3211F076C9EA9B32B28EA`<br>
+Current per-user installer: `artifacts/WayPoint-0.1.35-win-x64-Setup.exe`<br>
+Checksum: `artifacts/WayPoint-0.1.35-win-x64-Setup.exe.sha256`<br>
 Authenticode: unsigned; install/uninstall testing remains open.
+
+Current source archive: `artifacts/WayPoint-0.1.35-source.zip`<br>
+Checksum: `artifacts/WayPoint-0.1.35-source.zip.sha256`<br>
 
 Newest retained owner-validation snapshot (historical, not a current package): `artifacts/WayPoint-0.1.34-owner-testguide2-win-x64-portable.zip`<br>
 SHA-256: `BC4FC93BD16380252D6AC9C4A2C591348F8D02C738B94082EC6E7E65BCC6FBAA`<br>
-Its sidecar matches, but it has six entries and lacks the SNI license required by the current seven-file verifier. The earlier `owner-testguide` snapshot is older; neither verifies current source.
+Its sidecar matches, but it has six entries and lacks the SNI license. The earlier `owner-testguide` snapshot is older; neither verifies the 0.1.35 package.
 
 Earlier owner-validation snapshot (contains stale-key fix, predates SQL mutation coordination): `artifacts/WayPoint-0.1.34-validation-20261215-stalekey-win-x64-portable.zip`<br>
 SHA-256: `081FF897EFB94B3771FA3A86ECB9F58D678E890BDC90A70B68728ED8D77C2DEC`

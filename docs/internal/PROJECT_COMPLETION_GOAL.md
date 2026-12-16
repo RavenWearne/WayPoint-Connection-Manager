@@ -2,7 +2,7 @@
 
 ## Goal
 
-Finish the current application source and package as a reviewable pilot release, without connecting to production, running live user sessions, or testing against live remote endpoints. Close the source, local test, documentation, and packaging gaps below. Keep the installer paused until the user asks for it.
+Finish the current application source and publish versioned source, portable and installer packages, without connecting to production, running live user sessions, or testing against live remote endpoints. Version 0.1.35 is the current public release; hosted, Azure and Windows environment checks remain owner-side validation items.
 
 ## 1. Establish one accurate project status
 
@@ -30,10 +30,10 @@ Finish the current application source and package as a reviewable pilot release,
 
 ## 4. Make the pilot package reproducible
 
-- [x] Historical verification: a 0.1.34 owner-validation ZIP was checked against its then-current source for the allowlist, sanitized documentation, executable version and checksum. This artifact predates the current uncommitted remediation and is not evidence for a final package.
+- [x] Historical verification: a 0.1.34 owner-validation ZIP was checked against its then-current source for the allowlist, sanitized documentation, executable version and checksum. It is not evidence for the 0.1.35 packages.
 - [ ] Re-run the portable package and verifier against the current source after source fixes are complete; confirm the allowlist, sanitized documentation, third-party license files, executable version, ZIP version and checksum.
 - [ ] Create and verify the current reviewable pilot ZIP, and record its checksum and release notes. Do not substitute a retained owner-validation ZIP or historical release artifact.
-- [ ] Capture the tested source and current package verification record in a clean local release commit after the applicable offline gates are closed. The current remediation tree is uncommitted.
+- [x] Capture the 0.1.35 source and package verification record in the public release commit; external environment validation remains open.
 - Keep installer generation paused. Do not claim install/uninstall or signed-installer readiness.
 
 ## Explicit external gates after this goal

@@ -4,7 +4,7 @@ Manage remote connections in one Windows desktop application. Organize servers i
 
 ## Download
 
-Get [WayPoint Connection Manager 0.1.34](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.34).
+Get [WayPoint Connection Manager 0.1.35](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.35).
 
 | Package | Getting started |
 | --- | --- |
@@ -17,8 +17,9 @@ Windows packages include the .NET runtime. SHA-256 sidecars accompany the downlo
 ## Features
 
 - Embedded RDP, SSH, VNC and Telnet sessions; web connections open in your browser.
-- Nested folders, drag and drop, search, favorites, recents and notes.
+- Nested folders, natural alphanumeric sorting, drag and drop with edge auto-scroll, search, favorites, recents and notes.
 - Shared SQL connections with create, edit, move, archive, delete and restore.
+- Fixed the SQL move refresh error affecting folder and connection moves.
 - Automatic tree updates every 10 seconds, preserving search, selection and expanded folders.
 - RDP gateway, redirection, clipboard, resizing and an option to open across all monitors.
 - Templates, inherited folder defaults, light/dark/system themes, encrypted local storage and backup/recovery.
@@ -53,4 +54,4 @@ Organize local connections without a SQL database. Import WayPoint JSON or reada
 
 RDP uses the Windows Remote Desktop control. Opening across all monitors launches Windows Remote Desktop Connection; Windows may ask for approval of local resource sharing. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.
 
-Local build, smoke and isolated SQL integration checks passed. Azure multi-user, fresh-schema/private-key hosted checks, live Windows endpoint/display and installer install/uninstall verification remain outstanding. See the engineering validation records for details.
+For 0.1.35, the Release application and smoke-test project compile with zero warnings and errors; the 0.1.35 test suites were not rerun. The previous 0.1.34 build, smoke and isolated SQL results are historical. Azure multi-user, hosted SQL, live Windows endpoint/display and installer install/uninstall verification remain outstanding. See the engineering validation records for details.

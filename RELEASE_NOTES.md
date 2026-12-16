@@ -1,18 +1,16 @@
-# WayPoint Connection Manager 0.1.34
+# WayPoint Connection Manager 0.1.35
 
-Windows connection management with local and shared SQL workspaces.
+## Changes
 
-- Embedded RDP, SSH, VNC and Telnet sessions, plus browser-based web connections.
-- Hierarchical connection folders, drag and drop, search, favorites, recents and templates.
-- SQL Server workspaces with migration from supported mRemoteNG databases.
-- Targeted SQL create, edit, move, archive, delete and restore, with transactions, audit and conflict detection.
-- Automatic database tree refresh every 10 seconds across connected WayPoint clients.
-- RDP gateway options, global clipboard redirection and an action to open across all monitors.
-- Light, dark and system themes, encrypted local workspace storage, Windows Credential Manager integration and backup/recovery.
-- SQL readiness, recovery, protocol cleanup, search and dialog improvements.
+- Fixed the SQL move refresh error affecting folder and connection moves. The tree now refreshes after a successful move without losing its selection state.
+- Added natural alphanumeric sorting for local and SQL connection trees. Numeric portions sort by value, so `Server 2` appears before `Server 10`.
+- Added continuous tree auto-scroll when dragging near the top or bottom edge, with the insertion indicator following the list as it scrolls.
+- SQL sorting uses the existing transactional, rowversion-checked move procedure; no additional database schema is required.
 
-**Migration:** back up your database before upgrading. Once prepared for WayPoint, the database must no longer be used with mRemoteNG. Returning requires restoring the pre-migration backup.
+## Packages
 
-Download the Windows x64 installer, portable application or source archive from GitHub Releases. Windows packages include the .NET runtime. The installer is unsigned.
+Windows x64 installer and portable ZIP include the .NET runtime. The installer is unsigned, so Windows may display an unknown-publisher warning. SHA-256 sidecars are provided for downloads.
 
-Build, smoke and isolated SQL integration checks passed. Azure multi-user, fresh-schema/private-key hosted checks, live Windows endpoint/display and install/uninstall validation remain outstanding.
+## SQL migration
+
+Back up the database and validate migration on a restored copy. After preparing an mRemoteNG database for WayPoint, stop using it with mRemoteNG. Restoring the pre-migration backup is required to return to mRemoteNG.

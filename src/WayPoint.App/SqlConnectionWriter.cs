@@ -256,6 +256,98 @@ public sealed class SqlConnectionWriter
         catch { await RollbackAsync(transaction).ConfigureAwait(false); throw; }
     }
 
+    public async Task<bool> SortAlphanumericallyAsync(IReadOnlyList<ConnectionNode> roots, string actor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        var plan = ConnectionTreeSorter.CreatePlan(roots);
+        if (!plan.NeedsSorting) return false;
+
+        var sqlIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in plan.Nodes)
+        {
+            RequireWorkspaceNode(profile, node);
+            RequireVersion(node);
+            if (!Guid.TryParse(node.SqlConstantId, out var parsedId) || parsedId != node.Id || !sqlIds.Add(node.SqlConstantId!))
+                throw new InvalidDataException("The SQL tree contains an invalid or duplicate database identifier. Refresh the tree before sorting.");
+        }
+
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await LockAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            foreach (var group in plan.Groups.Where(group => group.NeedsSorting))
+            {
+                string? parentId = group.Parent?.SqlConstantId;
+                if (group.Parent is not null)
+                {
+                    RequireWorkspaceNode(profile, group.Parent);
+                    RequireVersion(group.Parent);
+                }
+
+                var databaseSiblings = await ReadSiblingsAsync(connection, transaction, parentId, cancellationToken).ConfigureAwait(false);
+                if (databaseSiblings.Count != group.CurrentOrder.Count)
+                    throw new DBConcurrencyException("A folder's contents changed in SQL. Refresh the tree before sorting.");
+
+                var databaseById = databaseSiblings.ToDictionary(row => row.ConstantId, StringComparer.OrdinalIgnoreCase);
+                foreach (var node in group.CurrentOrder)
+                {
+                    if (!databaseById.TryGetValue(node.SqlConstantId!, out var databaseRow) ||
+                        !databaseRow.Version.AsSpan().SequenceEqual(node.SqlRowVersion) ||
+                        !string.Equals(databaseRow.ParentId, node.SqlParentId, StringComparison.OrdinalIgnoreCase) ||
+                        (group.Parent is null ? !IsRootParent(databaseRow.ParentId) :
+                            !string.Equals(databaseRow.ParentId, parentId, StringComparison.OrdinalIgnoreCase)))
+                        throw new DBConcurrencyException("A connection or folder changed in SQL. Refresh the tree before sorting.");
+                }
+
+                var moveRows = new DataTable();
+                moveRows.Columns.Add("ConstantID", typeof(string));
+                moveRows.Columns.Add("ParentID", typeof(string));
+                moveRows.Columns.Add("PositionID", typeof(int));
+                moveRows.Columns.Add("ExpectedVersion", typeof(byte[]));
+                ConnectionNode? movedNode = null;
+                for (int position = 0; position < group.SortedOrder.Count; position++)
+                {
+                    var node = group.SortedOrder[position];
+                    var current = databaseById[node.SqlConstantId!];
+                    moveRows.Rows.Add(current.ConstantId, (object?)current.ParentId ?? DBNull.Value, position, current.Version);
+                    if (movedNode is null && current.Position != position) movedNode = node;
+                }
+
+                // A differing order must imply at least one changed PositionID.
+                // Keep this explicit so the installed move procedure can return
+                // the new rowversion for a row it actually updated.
+                if (movedNode is null)
+                    throw new DBConcurrencyException("The SQL sibling positions no longer match the loaded tree. Refresh and retry the sort.");
+                await using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandType = CommandType.StoredProcedure;
+                command.CommandText = SqlMutationProcedureInstaller.MoveProcedureName;
+                command.CommandTimeout = 30;
+                command.Parameters.Add(new SqlParameter("@MovedId", SqlDbType.VarChar, 128) { Value = movedNode.SqlConstantId! });
+                command.Parameters.Add(new SqlParameter("@DestinationId", SqlDbType.VarChar, 128) { Value = (object?)parentId ?? DBNull.Value });
+                command.Parameters.Add(new SqlParameter("@Changes", SqlDbType.Structured)
+                {
+                    TypeName = SqlMutationProcedureInstaller.MoveTypeName,
+                    Value = moveRows
+                });
+                try
+                {
+                    _ = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as byte[]
+                        ?? throw new DBConcurrencyException("The SQL sort did not return the updated rowversion. No changes were committed.");
+                }
+                catch (SqlException ex) when (ex.Number is >= 51032 and <= 51043)
+                {
+                    throw new DBConcurrencyException("The SQL connection tree changed or could not be safely reordered. Refresh the tree and retry; no changes were committed.", ex);
+                }
+            }
+
+            await CommitAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch { await RollbackAsync(transaction).ConfigureAwait(false); throw; }
+    }
+
     public async Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(selected);
