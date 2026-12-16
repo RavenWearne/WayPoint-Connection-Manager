@@ -2,7 +2,9 @@
 
 ## Install or run
 
-Download version 0.1.42 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.42).
+Download version 0.1.43 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.43).
+
+For feature walkthroughs, see the [WayPoint User Guide](docs/USER_GUIDE.md) or open **Help > Documentation** in the application.
 
 Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
 
@@ -11,6 +13,8 @@ Installed copies check for updates at startup by default; change this in **Setti
 WayPoint 0.1.40 and later can update from **Help > Check for updates**. WayPoint 0.1.39 and earlier do not include the updater and must install 0.1.40 or later once from GitHub Releases.
 
 Uninstall through **Windows Settings > Apps > Installed apps**. Local workspace data is stored separately; back it up before removing it.
+
+New local workspaces start empty. This version removes the untouched built-in demo tree from existing local workspaces. If any connection or folder in that tree was edited, WayPoint preserves the entire workspace.
 
 ## SQL workspace
 

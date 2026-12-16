@@ -239,6 +239,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         }
         bool newWorkspace = !File.Exists(dataPath);
         bool recoveredFromBackup = false;
+        bool removedLegacyDemoWorkspace = false;
+        List<ConnectionNode>? preservedLegacyDemoWorkspace = null;
         if (!recoveryFailed)
         try { roots = File.Exists(dataPath) ? connectionRepository.Load() : CreateData(); }
         catch (System.Security.Cryptography.CryptographicException)
@@ -256,18 +258,25 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 {
                     try { roots = connectionRepository.Load(dataPath + ".bak"); connectionRepository.EstablishBaselineAfterRecovery(); recoveredFromBackup = true; StorageWarning = $"The invalid connection file was preserved as {Path.GetFileName(preserved)} in encrypted form. The last valid backup has been loaded."; }
                     catch (System.Security.Cryptography.CryptographicException) { roots = CreateData(); storageWritable = false; StorageWarning = "The encrypted backup belongs to another Windows user or could not be decrypted. The workspace is read-only to protect the existing data."; }
-                    catch (Exception backupError) when (backupError is System.Text.Json.JsonException or InvalidDataException or FormatException) { roots = CreateData(); StorageWarning = $"The invalid connection file was preserved as {Path.GetFileName(preserved)} in encrypted form. Its backup is also invalid; sample connections are loaded."; }
+                    catch (Exception backupError) when (backupError is System.Text.Json.JsonException or InvalidDataException or FormatException) { roots = CreateData(); StorageWarning = $"The invalid connection file was preserved as {Path.GetFileName(preserved)} in encrypted form. Its backup is also invalid; an empty local workspace was opened."; }
                 }
-                else { roots = CreateData(); StorageWarning = $"The invalid connection file was preserved as {Path.GetFileName(preserved)}. Sample connections are loaded."; }
+                else { roots = CreateData(); StorageWarning = $"The invalid connection file was preserved as {Path.GetFileName(preserved)}. An empty local workspace was opened."; }
             }
         catch (Exception preserveError) when (preserveError is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { roots = CreateData(); storageWritable = false; StorageWarning = "The local connection file is invalid and could not be preserved safely. The workspace is read-only to protect the original file."; }
+        }
+        if (!newWorkspace && storageWritable && IsUnmodifiedLegacyDemoWorkspace(roots))
+        {
+            preservedLegacyDemoWorkspace = roots;
+            roots = [];
+            removedLegacyDemoWorkspace = true;
         }
         if (storageWritable)
         {
             var legacyPath = File.Exists(dataPath) ? dataPath : recoveredFromBackup ? dataPath + ".bak" : null;
             try
             {
-                if (legacyPath is not null && !ProtectedStoreFile.IsProtected(legacyPath)) ProtectedStoreFile.Migrate(legacyPath, preserveBackup: legacyPath == dataPath);
+                if (legacyPath is not null && !ProtectedStoreFile.IsProtected(legacyPath) && !removedLegacyDemoWorkspace)
+                    ProtectedStoreFile.Migrate(legacyPath, preserveBackup: legacyPath == dataPath);
                 if (File.Exists(dataPath + ".bak") && !ProtectedStoreFile.IsProtected(dataPath + ".bak")) ProtectedStoreFile.Migrate(dataPath + ".bak", preserveBackup: false);
             }
             catch (Exception migrationError) when (migrationError is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
@@ -301,7 +310,31 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or FormatException)
         { foreach (var folder in roots.Where(n => n.IsFolder)) folder.IsExpanded = true; }
-        if ((newWorkspace || recoveredFromBackup) && storageWritable) Persist();
+        if ((newWorkspace || recoveredFromBackup || removedLegacyDemoWorkspace) && storageWritable)
+        {
+            try
+            {
+                Persist();
+                if (removedLegacyDemoWorkspace && File.Exists(dataPath + ".bak"))
+                {
+                    try { ProtectedStoreFile.Migrate(dataPath + ".bak", preserveBackup: false); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+                    { DiagnosticLog.Write("Legacy demo backup could not be re-encrypted after workspace cleanup", ex); }
+                }
+            }
+            catch (Exception ex) when (removedLegacyDemoWorkspace && (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or InvalidDataException))
+            {
+                try { roots = connectionRepository.Load(); }
+                catch (Exception reloadError) when (reloadError is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or InvalidDataException or System.Text.Json.JsonException or FormatException)
+                {
+                    DiagnosticLog.Write("Local workspace could not be reloaded after demo cleanup was rejected", reloadError);
+                    roots = preservedLegacyDemoWorkspace ?? roots;
+                }
+                storageWritable = false;
+                StorageWarning = "The untouched demonstration connections could not be safely removed because the local workspace could not be saved. The original connections were preserved and this workspace is read-only.";
+                DiagnosticLog.Write("Legacy demonstration workspace could not be removed safely", ex);
+            }
+        }
         FilteredRoots = roots;
         EditCommand = new RelayCommand(p => { if (p is ConnectionNode node) Selected = Find(roots, node.Id); });
         ToggleFavoriteCommand = new RelayCommand(_ => ToggleFavorite(), _ => (IsSqlWorkspace || storageWritable) && Selected is { IsFolder: false });
@@ -1435,7 +1468,24 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         }
     }
 
-    private static List<ConnectionNode> CreateData() =>
+    private static bool IsUnmodifiedLegacyDemoWorkspace(List<ConnectionNode> nodes)
+    {
+        if (nodes.Count == 0) return false;
+
+        static string CanonicalProfileJson(IEnumerable<ConnectionNode> roots)
+        {
+            string json = System.Text.Json.JsonSerializer.Serialize(roots.Select(LocalConnectionProfileDto.FromNode));
+            int id = 0;
+            return System.Text.RegularExpressions.Regex.Replace(json, "\"Id\":\"[0-9A-Fa-f-]{36}\"", _ =>
+                $"\"Id\":\"{new Guid(id++, 0, 0, new byte[8]):D}\"");
+        }
+
+        return string.Equals(CanonicalProfileJson(nodes), CanonicalProfileJson(CreateLegacyDemoData()), StringComparison.Ordinal);
+    }
+
+    private static List<ConnectionNode> CreateData() => [];
+
+    private static List<ConnectionNode> CreateLegacyDemoData() =>
     [
         Folder("Production", Folder("Windows servers", Node("Application Server 01", "RDP", "app-01.example.test"), Node("Database Server 01", "RDP", "db-01.example.test")), Folder("Linux servers", Node("Gateway 01", "SSH", "gateway-01.example.test"), Node("Worker 01", "SSH", "worker-01.example.test"))),
         Folder("Staging", Node("Staging Desktop", "RDP", "desktop-stage.example.test"), Node("Web Console", "HTTPS", "console-stage.example.test")),

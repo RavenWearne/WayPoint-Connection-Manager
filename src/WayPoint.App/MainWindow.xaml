@@ -376,6 +376,22 @@
             </DockPanel>
         </Border>
 
+        <Border x:Name="StartupSqlReconnectOverlay" Grid.RowSpan="5" Panel.ZIndex="90" Visibility="Collapsed"
+                Background="{DynamicResource BackgroundBrush}" IsHitTestVisible="True">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="30,24"
+                    CornerRadius="14" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <StackPanel HorizontalAlignment="Center">
+                    <ProgressBar Width="240" Height="4" IsIndeterminate="True" Margin="0,0,0,16"
+                                 HorizontalAlignment="Center" Style="{DynamicResource WayPointIndeterminateProgress}" />
+                    <TextBlock Text="Connecting to your saved SQL workspace" FontSize="17" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="Loading your connections…" Margin="0,7,0,0"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+            </Border>
+        </Border>
+
         <Border x:Name="ShutdownOverlay" Grid.RowSpan="5" Panel.ZIndex="100" Visibility="Collapsed"
                 Background="#B8101725" IsHitTestVisible="True">
             <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="26,20"

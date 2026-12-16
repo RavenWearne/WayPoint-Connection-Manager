@@ -36,6 +36,8 @@ dotnet publish (Join-Path $root "src\WayPoint.App\WayPoint.App.csproj") -c Relea
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
     -p:DebugType=none -p:DebugSymbols=false -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "WayPoint publish failed." }
+$publishedGuide = Join-Path $publishDir "docs\USER_GUIDE.md"
+if (-not (Test-Path -LiteralPath $publishedGuide -PathType Leaf)) { throw "The published app is missing its bundled user guide: $publishedGuide" }
 
 Copy-Item -LiteralPath @(
     (Join-Path $root "README.md"),

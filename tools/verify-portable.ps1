@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PortableDocumentationSafety.ps1')
 Assert-WayPointDocumentationSafetyFixtures
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
+$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt', 'docs/USER_GUIDE.md')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $appAssetsPath = Join-Path $projectRoot 'src\WayPoint.App\obj\project.assets.json'
 $appLockPath = Join-Path $projectRoot 'src\WayPoint.App\packages.lock.json'
@@ -38,7 +38,7 @@ try {
         $sha = [Security.Cryptography.SHA256]::Create()
         try { $entryHash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
         finally { $sha.Dispose(); $stream.Dispose() }
-        $published = Join-Path $PublishDirectory $entry.FullName
+        $published = Join-Path $PublishDirectory $entry.FullName.Replace('/', [IO.Path]::DirectorySeparatorChar)
         if ($entryHash -ne (Get-FileHash -Algorithm SHA256 -LiteralPath $published).Hash) { throw 'Archive content differs from the published file.' }
         if ($entry.FullName.EndsWith('.md')) {
             $reader = [IO.StreamReader]::new($entry.Open())

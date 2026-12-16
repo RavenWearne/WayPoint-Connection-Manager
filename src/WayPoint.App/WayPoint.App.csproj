@@ -11,10 +11,10 @@
     <!-- WFO0003 is a WinForms entry-point advisory; WayPoint is WPF-hosted and uses
          the manifest to establish process awareness before WPF creates HWNDs. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <Version>0.1.42</Version>
-    <AssemblyVersion>0.1.42.0</AssemblyVersion>
-    <FileVersion>0.1.42.0</FileVersion>
-    <InformationalVersion>0.1.42</InformationalVersion>
+    <Version>0.1.43</Version>
+    <AssemblyVersion>0.1.43.0</AssemblyVersion>
+    <FileVersion>0.1.43.0</FileVersion>
+    <InformationalVersion>0.1.43</InformationalVersion>
     <AssemblyName>WayPoint.ConnectionManager</AssemblyName>
     <AssemblyTitle>WayPoint Connection Manager</AssemblyTitle>
     <Authors>WayPoint</Authors>
@@ -38,6 +38,7 @@
     </Reference>
     <Content Include="..\..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\INSTALLATION.md" Link="INSTALLATION.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\USER_GUIDE.md" Link="docs\USER_GUIDE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />

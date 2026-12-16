@@ -180,6 +180,8 @@ public partial class MainWindow : Window
         viewModel.ConnectionRequested += ConnectionRequested;
         var settingsResult = settingsStore.Load(settings);
         settings = settingsResult.Settings;
+        if (settings.ReconnectSqlOnStartup && !string.IsNullOrWhiteSpace(settings.SqlServer) && !string.IsNullOrWhiteSpace(settings.SqlDatabase))
+            StartupSqlReconnectOverlay.Visibility = Visibility.Visible;
         viewModel.SqlFavoriteChanged += PersistSqlFavorite;
         viewModel.SqlRecentChanged += PersistSqlRecent;
         theme = settings.Theme;
@@ -204,7 +206,8 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(startupWarning)) Loaded += (_, _) => WayPointMessageDialog.Show(this, startupWarning, "Workspace recovery", MessageBoxButton.OK, MessageBoxImage.Warning);
         Loaded += async (_, _) =>
         {
-            await RestoreLastSqlWorkspaceAsync();
+            try { await RestoreLastSqlWorkspaceAsync(); }
+            finally { StartupSqlReconnectOverlay.Visibility = Visibility.Collapsed; }
             if (settings.CheckForUpdatesOnStartup) await CheckForUpdatesAsync(automatic: true);
         };
         SourceInitialized += (_, _) => { ApplyWindowChrome(); maximizeWorkAreaBehavior = new WindowWorkAreaBehavior(this, () => isFullscreen); };
@@ -398,16 +401,26 @@ public partial class MainWindow : Window
     }
     private void Documentation_Click(object sender, RoutedEventArgs e)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "README.md");
+        const string documentationUrl = "https://github.com/RavenWearne/WayPoint-Connection-Manager/blob/main/docs/USER_GUIDE.md";
         try
         {
-            if (!File.Exists(path)) throw new FileNotFoundException("The bundled documentation is unavailable.");
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(documentationUrl) { UseShellExecute = true });
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             DiagnosticLog.Write("Documentation could not be opened", ex);
-            WayPointMessageDialog.Show(this, "WayPoint could not open the bundled documentation.", "Documentation unavailable", MessageBoxButton.OK, MessageBoxImage.Information);
+            var path = Path.Combine(AppContext.BaseDirectory, "docs", "USER_GUIDE.md");
+            try
+            {
+                if (File.Exists(path))
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+                    return;
+                }
+            }
+            catch (Exception fallbackError) when (fallbackError is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+            { DiagnosticLog.Write("Bundled user guide could not be opened", fallbackError); }
+            WayPointMessageDialog.Show(this, $"WayPoint could not open the online user guide. Visit:\n{documentationUrl}", "Documentation unavailable", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
     private void ViewLogs_Click(object sender, RoutedEventArgs e)

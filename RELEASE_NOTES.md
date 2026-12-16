@@ -1,11 +1,13 @@
-# WayPoint Connection Manager 0.1.42
+# WayPoint Connection Manager 0.1.43
 
 ## What's new
 
-- **Connect across all monitors:** The command now uses matching wording in the connection tree and RDP session tab menus.
-- **RDP multi-monitor window behavior:** The RDP connection bar's minimize action minimizes the WayPoint session window. Restoring or maximizing the window re-enters native multi-monitor fullscreen on the existing connected session.
-- **Export RDP and Login Details:** Right-click an RDP connection in the tree and save a ZIP containing an `.rdp` connection profile and `Login Details.txt`. The profile contains no password; the text file contains the RDP password in plain text and includes a separate RD Gateway password when required. WayPoint warns before saving. Missing passwords can be entered for this export and are not saved by WayPoint.
-- **In-app updates:** Installed copies check GitHub, download the release package, and offer Update now or Update later. Update now closes sessions safely, applies the package and reopens WayPoint.
+- **Online user guide:** Help > Documentation opens the user guide on GitHub, with a bundled copy available as a fallback.
+- **SQL startup restore:** When reconnect-on-startup is enabled, WayPoint shows a SQL workspace loading screen until it connects, so the local tree is not displayed first.
+- **Empty local workspaces:** New local workspaces no longer include demo connections. During upgrade, WayPoint removes the old demo tree only when the complete connection data exactly matches the untouched built-in sample; customized local workspaces are preserved.
+- **Portable documentation:** The User Guide is included in the installer and portable package.
+
+Previous features include native multi-monitor RDP sessions, minimize/restore behavior, RDP login export, and in-app updates. See the user guide for setup and usage details.
 
 ## Distribution
 

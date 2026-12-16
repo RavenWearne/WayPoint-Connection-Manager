@@ -185,3 +185,12 @@ SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
 - [x] Release solution builds with zero warnings/errors using the already-generated Windows RDP interop wrappers.
 - [ ] Owner verification of minimize, taskbar restore, maximize, return-to-windowed and multi-monitor layout on a live RDP server remains external.
 - Distribution assets: WayPoint-0.1.42-source.zip, WayPoint-0.1.42-win-x64-portable.zip, WayPoint-0.1.42-win-x64-Setup.exe and Velopack update package/feed, with SHA-256 sidecars. Installer remains unsigned.
+
+## Release 0.1.43 — documentation, SQL startup and empty workspaces
+
+- [x] Help > Documentation opens the GitHub user guide, with a bundled guide fallback. The user guide is published with the installer and portable app.
+- [x] Startup covers the initial local tree with a SQL reconnect/loading overlay until the saved SQL workspace reconnects or falls back.
+- [x] New local workspaces start empty. Existing workspaces lose the old demo tree only when every persisted profile field matches the untouched built-in sample; customized trees are preserved. Cleanup uses transactional local storage and reloads data if another WayPoint process changes the workspace.
+- [x] Release solution builds with zero warnings/errors; the portable archive validates its documentation and SNI license, and installer/updater/source artifacts are packaged and checksummed.
+- [ ] Owner confirmation of SQL reconnect presentation, new-install empty tree, and upgrade cleanup for the untouched demo remains external. Installer remains unsigned.
+- Distribution assets: WayPoint-0.1.43-source.zip, WayPoint-0.1.43-win-x64-portable.zip, WayPoint-0.1.43-win-x64-Setup.exe, update package/feed and SHA-256 sidecars.

@@ -4,7 +4,7 @@ Manage remote connections in one Windows desktop application. Organize servers i
 
 ## Download
 
-Get [WayPoint Connection Manager 0.1.42](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.42).
+Get [WayPoint Connection Manager 0.1.43](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.43).
 
 | Package | Getting started |
 | --- | --- |
@@ -21,7 +21,7 @@ Windows packages include the .NET runtime. SHA-256 sidecars accompany the downlo
 - Shared SQL connections with create, edit, move, archive, delete and restore.
 - Fixed the SQL move refresh error affecting folder and connection moves.
 - Automatic tree updates every 10 seconds, preserving search, selection and expanded folders.
-- RDP gateway, redirection, clipboard, resizing and an option to open across all monitors.
+- RDP gateway, redirection, clipboard, resizing and **Connect across all monitors**.
 - Export an RDP profile and login details together in a ZIP from an RDP connection's context menu.
 - Templates, inherited folder defaults, light/dark/system themes, encrypted local storage and backup/recovery.
 - GitHub update checks for installed and portable builds; installed builds stage updates and restart when requested.
@@ -43,10 +43,11 @@ Multiple WayPoint users can share the upgraded database. Clients check for chang
 
 ## Local workspace
 
-Organize local connections without a SQL database. Import WayPoint JSON or readable mRemoteNG XML; XML import transfers supported hierarchy and settings, excluding passwords. Local workspace files use Windows DPAPI, and optional saved credentials use Windows Credential Manager. Encrypted local backups require the same Windows account and computer to restore.
+Organize local connections without a SQL database. New local workspaces start empty. This release also removes the unchanged built-in demo tree from existing local workspaces; edited workspaces are preserved. Import WayPoint JSON or readable mRemoteNG XML; XML import transfers supported hierarchy and settings, excluding passwords. Local workspace files use Windows DPAPI, and optional saved credentials use Windows Credential Manager. Encrypted local backups require the same Windows account and computer to restore.
 
 ## Documentation
 
+- [WayPoint User Guide](docs/USER_GUIDE.md): first launch, workspaces, SQL, remote sessions, credentials, backups and updates.
 - [Installation and setup](INSTALLATION.md): downloads, SQL migration, credentials, RDP and building from source.
 - [Release notes](RELEASE_NOTES.md): version changes.
 - [Third-party notices](THIRD_PARTY_NOTICES.md): dependency attribution.
@@ -54,6 +55,4 @@ Organize local connections without a SQL database. Import WayPoint JSON or reada
 
 ## Compatibility
 
-RDP uses the Windows Remote Desktop control. Opening across all monitors runs natively inside WayPoint and reuses the current session credentials directly. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.
-
-For 0.1.39, the Release solution builds with zero warnings and errors, locked dependency restore passes, and the workspace smoke suite passes (one symlink check skipped because Windows denied symlink creation). Native monitor-window geometry and Windows control configuration checks passed; the owner confirmed live RDP across the displays. SQL integration tests were not rerun for this UI/protocol update. Azure multi-user, hosted SQL and installer install/uninstall verification remain outstanding. See the engineering validation records for details.
+RDP uses the Windows Remote Desktop control. Multi-monitor sessions run natively inside WayPoint and reuse the current session credentials. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.

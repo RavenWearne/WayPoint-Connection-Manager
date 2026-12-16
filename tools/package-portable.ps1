@@ -17,6 +17,9 @@ if ((Test-Path -LiteralPath $outputDirectory) -or (Test-Path -LiteralPath $zipPa
 dotnet publish $projectPath -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o $outputDirectory
 if ($LASTEXITCODE -ne 0) { throw 'Portable publish failed.' }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md') -Destination $outputDirectory
+$guideDirectory = Join-Path $outputDirectory 'docs'
+New-Item -ItemType Directory -Path $guideDirectory -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\USER_GUIDE.md') -Destination $guideDirectory
 $appAssetsPath = Join-Path $projectRoot 'src\WayPoint.App\obj\project.assets.json'
 $appLockPath = Join-Path $projectRoot 'src\WayPoint.App\packages.lock.json'
 if (-not (Test-Path -LiteralPath $appAssetsPath) -or -not (Test-Path -LiteralPath $appLockPath)) { throw 'NuGet restore metadata is missing; restore the locked app project before packaging.' }
@@ -28,14 +31,25 @@ $packageFolders = @($appAssets.packageFolders.PSObject.Properties | ForEach-Obje
 $sniLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "microsoft.data.sqlclient.sni.runtime\$sniPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (-not $sniLicenseSource) { throw "The license file for Microsoft.Data.SqlClient.SNI.runtime $sniPackageVersion was not found in the restored NuGet package cache." }
 Copy-Item -LiteralPath $sniLicenseSource -Destination (Join-Path $outputDirectory 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
-$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
-$unexpected = @(Get-ChildItem -LiteralPath $outputDirectory -Force | Where-Object { $_.PSIsContainer -or $_.Name -notin $allowed })
+$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt', 'docs/USER_GUIDE.md')
+$unexpected = @(Get-ChildItem -LiteralPath $outputDirectory -Force -Recurse | Where-Object {
+    $relativePath = $_.FullName.Substring($outputDirectory.Length + 1).Replace('\', '/')
+    if ($_.PSIsContainer) { $relativePath -ne 'docs' } else { $relativePath -notin $allowed }
+})
 if ($unexpected.Count -gt 0) { throw 'Unexpected publish files; package was not created.' }
-foreach ($document in Get-ChildItem -LiteralPath $outputDirectory -Filter '*.md' -File) {
+foreach ($document in Get-ChildItem -LiteralPath $outputDirectory -Filter '*.md' -File -Recurse) {
     $findings = @(Get-WayPointDocumentationSafetyFindings -Content (Get-Content -LiteralPath $document.FullName -Raw))
     if ($findings.Count -gt 0) { throw "Unsafe content in packaged documentation '$($document.Name)': $($findings -join '; ')." }
 }
-Compress-Archive -LiteralPath @($allowed | ForEach-Object { Join-Path $outputDirectory $_ }) -DestinationPath $zipPath -CompressionLevel Optimal
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zipPath, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($entryName in $allowed) {
+        $sourcePath = Join-Path $outputDirectory $entryName.Replace('/', '\')
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $sourcePath, $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+}
+finally { $archive.Dispose() }
 $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash
 Set-Content -LiteralPath "$zipPath.sha256" -Value "$digest  $([IO.Path]::GetFileName($zipPath))" -Encoding ascii
 & (Join-Path $PSScriptRoot 'verify-portable.ps1') -ZipPath $zipPath -PublishDirectory $outputDirectory -ExpectedVersion ([version]$version)
