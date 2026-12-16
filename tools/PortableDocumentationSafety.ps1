@@ -57,7 +57,7 @@ function Get-WayPointDocumentationSafetyFindings {
         }
     }
 
-    return ,$findings.ToArray()
+    return $findings.ToArray()
 }
 
 function Assert-WayPointDocumentationSafetyFixtures {
