@@ -1,23 +1,19 @@
-# WayPoint Connection Manager 0.1.39
+# WayPoint Connection Manager 0.1.40
 
-## Changes
+## What's new
 
-- **Native RDP across all monitors:** Open across all monitors now runs inside WayPoint using its embedded Remote Desktop control. Sessions are no longer passed to Windows Remote Desktop (mstsc.exe).
-- **Reuse existing credentials:** Popping out a session uses its current username, password and gateway credentials directly, without asking you to enter them again. This action creates no RDP files or Windows TERMSRV credential entries.
-- **Correct multi-monitor display:** The fullscreen host covers all local displays, including monitors positioned left of or above the primary display. Window auto-resize cannot shrink the session to one monitor. Leaving fullscreen restores the normal window size and border.
-- **Dropdowns:** Clicking the selected value or anywhere in the field opens the dropdown.
-- **SQL settings:** The masked SQL password remains in the field after testing or a failed connection. Securely remembered passwords load from Windows Credential Manager when Settings opens. Database fields have corrected left padding.
-- **Installer:** Added Velopack lifecycle handling so installation hooks exit promptly instead of starting the full application and reporting partial success.
+- **Check for updates:** Help > Check for updates checks the public GitHub release. Installed copies can download the checksum-verified Velopack package, then choose **Update now** or **Update later**. Update later applies the staged package on the next launch. WayPoint saves settings and closes active sessions safely before restarting.
+- **Startup update checks:** A setting controls whether WayPoint checks GitHub at startup. It is enabled by default. Portable copies can check for releases and open the GitHub download page; replacing a portable copy remains a manual ZIP update.
+- **Update cleanup:** After an update restarts WayPoint, it clears the downloaded package and partial files from the app's updater cache. Velopack also removes obsolete files during startup.
+- **Responsive command ribbon:** Ribbon controls wrap onto additional rows in narrow windows instead of showing a horizontal scrollbar, then return to one row as the window widens.
+- **Tree context menu:** RDP connections now include **Open across all monitors** on right-click.
+- **RDP resize default:** Automatically resize RDP sessions to fit their window is on by default for new installations and settings files. A saved preference is retained.
 
-The SQL move fix, natural alphanumeric sorting and drag edge scrolling from 0.1.35 remain included. No additional SQL schema migration is required for this update.
+## Distribution
 
-## Validation
+Windows x64 installer and portable ZIP include the .NET runtime. The installer is unsigned, so Windows may display an unknown-publisher warning. SHA-256 sidecars are provided. The installer update feed and full Velopack package are attached for in-app updates.
 
-The owner confirmed native multi-monitor RDP now works across the local displays. Local Windows control and window geometry checks passed. Further validation results are recorded in the engineering checklist.
-
-## Packages
-
-Windows x64 installer and portable ZIP include the .NET runtime. The installer is unsigned, so Windows may display an unknown-publisher warning. SHA-256 sidecars are provided for downloads.
+Existing WayPoint 0.1.39 installations need to install 0.1.40 once from GitHub Releases. In-app updates are available for subsequent releases.
 
 ## SQL migration
 

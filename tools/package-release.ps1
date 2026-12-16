@@ -62,4 +62,10 @@ Copy-Item -LiteralPath $sniLicenseSource -Destination (Join-Path $publishDir "Mi
     --runtime "win-x64" --shortcuts "StartMenuRoot" --instLocation "PerUser"
 if ($LASTEXITCODE -ne 0) { throw "WayPoint installer packaging failed." }
 
+$updateFeed = Join-Path $releaseDir "releases.win.json"
+$updatePackages = @(Get-ChildItem -LiteralPath $releaseDir -Filter "com.waypoint.connectionmanager-*-full.nupkg" -File)
+if (-not (Test-Path -LiteralPath $updateFeed -PathType Leaf) -or $updatePackages.Count -ne 1) {
+    throw "Velopack did not generate the GitHub update feed and full package required by in-app updates."
+}
+
 Get-ChildItem -LiteralPath $releaseDir -File | Select-Object Name, Length

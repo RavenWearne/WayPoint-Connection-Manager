@@ -19,7 +19,7 @@ public sealed record WayPointAppSettings(
     bool ShowConnectionsPanel = true,
     string DefaultConnectionProtocol = "RDP",
     bool ConfirmLiveDisconnect = true,
-    bool AutoResizeRdp = false,
+    bool AutoResizeRdp = true,
     bool StartMaximized = false,
     Dictionary<string, Guid[]>? SqlFavorites = null,
     Dictionary<string, Guid[]>? SqlRecent = null)
@@ -27,6 +27,7 @@ public sealed record WayPointAppSettings(
     public bool DefaultRdpClipboard { get; init; } = true;
     public bool ReconnectSqlOnStartup { get; init; }
     public bool RememberSqlPassword { get; init; } = true;
+    public bool CheckForUpdatesOnStartup { get; init; } = true;
 }
 
 public enum SettingsStoreIssue { None, InvalidJson, Malformed, DecryptionFailed, ReadFailed, LegacyMigrationFailed }

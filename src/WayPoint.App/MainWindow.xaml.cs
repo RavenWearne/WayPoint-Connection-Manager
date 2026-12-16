@@ -90,6 +90,7 @@ public partial class MainWindow : Window
                 var value when value.StartsWith("Backup", StringComparison.OrdinalIgnoreCase) => "\uE74E",
                 var value when value.StartsWith("Settings", StringComparison.OrdinalIgnoreCase) => "\uE713",
                 var value when value.StartsWith("Documentation", StringComparison.OrdinalIgnoreCase) => "\uE8A5",
+                var value when value.StartsWith("Check for updates", StringComparison.OrdinalIgnoreCase) => "\uE895",
                 var value when value.StartsWith("About", StringComparison.OrdinalIgnoreCase) => "\uE946",
                 var value when value.StartsWith("Keyboard", StringComparison.OrdinalIgnoreCase) => "\uE765",
                 var value when value.StartsWith("View logs", StringComparison.OrdinalIgnoreCase) => "\uE9D9",
@@ -201,7 +202,11 @@ public partial class MainWindow : Window
         ApplyTheme();
         var startupWarning = viewModel.StorageWarning ?? WorkspacePaths.StartupWarning;
         if (!string.IsNullOrWhiteSpace(startupWarning)) Loaded += (_, _) => WayPointMessageDialog.Show(this, startupWarning, "Workspace recovery", MessageBoxButton.OK, MessageBoxImage.Warning);
-        Loaded += async (_, _) => await RestoreLastSqlWorkspaceAsync();
+        Loaded += async (_, _) =>
+        {
+            await RestoreLastSqlWorkspaceAsync();
+            if (settings.CheckForUpdatesOnStartup) await CheckForUpdatesAsync(automatic: true);
+        };
         SourceInitialized += (_, _) => { ApplyWindowChrome(); maximizeWorkAreaBehavior = new WindowWorkAreaBehavior(this, () => isFullscreen); };
         SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
         Closing += MainWindow_Closing;
@@ -218,6 +223,7 @@ public partial class MainWindow : Window
                 { DiagnosticLog.Write("Window state save failed", ex); }
             }
             SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
+            ApplyPendingUpdateIfRequested();
         };
     }
     private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -288,6 +294,7 @@ public partial class MainWindow : Window
         if (count == 0 && !pendingRdpRetirement) return;
         if (ShutdownRecoveryPolicy.ShouldConfirmSessionDisconnect(App.FatalShutdownRequested, count, settings.ConfirmLiveDisconnect) && !ConfirmExitWithSessions(count))
         {
+            CancelPendingUpdateRestart();
             e.Cancel = true;
             return;
         }
@@ -343,6 +350,7 @@ public partial class MainWindow : Window
                     shutdownConfirmed = true;
                     Close();
                 }
+                else CancelPendingUpdateRestart();
             });
             return;
         }
@@ -578,6 +586,8 @@ public partial class MainWindow : Window
                     Add("Connect in new tab", ContextOpenNewTab_Click, "Ctrl+Enter");
                     Add("Connect in new window", ContextOpenNewWindow_Click, "Ctrl+Shift+Enter");
                 }
+                if (ConnectionProtocolResolver.Resolve(selected.Protocol) == ConnectionProtocolKind.Rdp)
+                    Add("Open across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
                 AddSessionActions(menu, selected);
                 Separate();
                 Add(selected.IsFavorite ? "Remove from favorites" : "Add to favorites", ContextFavorite_Click);
@@ -604,6 +614,8 @@ public partial class MainWindow : Window
                 Add("Connect in new tab", ContextOpenNewTab_Click, "Ctrl+Enter");
                 Add("Connect in new window", ContextOpenNewWindow_Click, "Ctrl+Shift+Enter");
             }
+            if (ConnectionProtocolResolver.Resolve(selected.Protocol) == ConnectionProtocolKind.Rdp)
+                Add("Open across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
             AddSessionActions(menu, selected);
             Separate();
             Add("Duplicate connection", ContextDuplicate_Click, "Ctrl+D");
@@ -686,6 +698,12 @@ public partial class MainWindow : Window
         var item = new MenuItem { Header = label, InputGestureText = shortcut, Icon = icon };
         item.Click += action;
         return item;
+    }
+    private void OpenSelectedAcrossAllMonitors(Guid connectionId)
+    {
+        if (viewModel.FindById(connectionId) is not { IsFolder: false } connection ||
+            ConnectionProtocolResolver.Resolve(connection.Protocol) != ConnectionProtocolKind.Rdp) return;
+        OpenAcrossAllMonitors(connection, viewModel.FindSessionForConnection(connectionId));
     }
     private void AddSessionActions(ContextMenu menu, ConnectionNode connection)
     {
@@ -1433,7 +1451,7 @@ public partial class MainWindow : Window
     {
         TreeColumn.Width = settings.ShowConnectionsPanel ? new GridLength(lastTreeWidth) : new GridLength(0);
         TreeSplitterColumn.Width = settings.ShowConnectionsPanel ? new GridLength(5) : new GridLength(0);
-        ToolbarRow.Height = settings.ShowToolbar ? new GridLength(54) : new GridLength(0);
+        ToolbarRow.Height = settings.ShowToolbar ? GridLength.Auto : new GridLength(0);
         StatusBarRow.Height = settings.ShowStatusBar && !isFullscreen ? new GridLength(30) : new GridLength(0);
         ShowToolbarMenuItem.IsChecked = settings.ShowToolbar;
         ShowStatusBarMenuItem.IsChecked = settings.ShowStatusBar;

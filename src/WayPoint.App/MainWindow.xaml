@@ -43,7 +43,7 @@
         <Grid.RowDefinitions>
             <RowDefinition x:Name="TitleBarRow" Height="48" />
             <RowDefinition x:Name="MenuRow" Height="30" />
-            <RowDefinition x:Name="ToolbarRow" Height="54" />
+            <RowDefinition x:Name="ToolbarRow" Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition x:Name="StatusBarRow" Height="30" />
         </Grid.RowDefinitions>
@@ -99,6 +99,8 @@
                     <MenuItem Header="Remote Desktop environment check…" Click="RdpEnvironmentDiagnostics_Click" />
                 </MenuItem>
                 <MenuItem Header="_Help">
+                    <MenuItem Header="Check for updates" Click="CheckForUpdates_Click" />
+                    <Separator />
                     <MenuItem Header="Documentation" Click="Documentation_Click" />
                     <MenuItem Header="About WayPoint" Click="About_Click" />
                     <MenuItem Header="Keyboard shortcuts" Click="Shortcuts_Click" />
@@ -107,14 +109,13 @@
             </Menu>
         </Border>
 
-        <!-- Compact command shelf; horizontal scrolling keeps it useful on narrow windows. -->
-        <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+        <!-- Compact command shelf wraps into additional rows when the window is narrow. -->
+        <Border Grid.Row="2" MinHeight="54" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Click="Settings_Click" Style="{StaticResource QuietButton}" ToolTip="Settings" AutomationProperties.Name="Settings">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" /><TextBlock Text="Settings" /></StackPanel>
                 </Button>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel VerticalAlignment="Center">
                         <Button x:Name="NewConnectionToolbarButton" Click="NewConnectionMenu_Click" Style="{StaticResource QuietButton}" ToolTip="New connection options" AutomationProperties.Name="New connection options">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock Text="New connection" /><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,1,0,0" /></StackPanel>
                         </Button>
@@ -168,8 +169,7 @@
                         <Button x:Name="RecentToolbarButton" Click="RecentMenu_Click" Style="{StaticResource QuietButton}" ToolTip="Recent connections" AutomationProperties.Name="Recent connections">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" /><TextBlock Text="Recent" /><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,1,0,0" /></StackPanel>
                         </Button>
-                    </StackPanel>
-                </ScrollViewer>
+                </WrapPanel>
             </DockPanel>
         </Border>
 

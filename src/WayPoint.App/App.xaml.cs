@@ -1,8 +1,10 @@
 using System.Configuration;
 using System.Data;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Velopack;
+using Velopack.Locators;
 
 namespace WayPoint.App;
 
@@ -19,13 +21,32 @@ public partial class App : System.Windows.Application
         // argument before completing install/update/uninstall operations. Handle
         // those hooks before WPF creates the main window so Setup.exe gets a
         // successful fast exit instead of a second normal application launch.
-        VelopackApp.Build().Run();
+        VelopackApp.Build().OnRestarted(_ => CleanupAppliedUpdateFiles()).Run();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             if (args.ExceptionObject is Exception exception) DiagnosticLog.Write("Fatal application error", exception);
         };
         base.OnStartup(e);
+    }
+
+    private static void CleanupAppliedUpdateFiles()
+    {
+        try
+        {
+            string? packagesDirectory = VelopackLocator.Current.PackagesDir;
+            if (string.IsNullOrWhiteSpace(packagesDirectory) || !Directory.Exists(packagesDirectory)) return;
+            foreach (string file in Directory.EnumerateFiles(packagesDirectory))
+            {
+                string name = Path.GetFileName(file);
+                if (name.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".partial", StringComparison.OrdinalIgnoreCase))
+                    File.Delete(file);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            DiagnosticLog.Write("Applied update package cleanup was incomplete", ex);
+        }
     }
 
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

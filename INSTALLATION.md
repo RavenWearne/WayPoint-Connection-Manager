@@ -2,9 +2,13 @@
 
 ## Install or run
 
-Download version 0.1.39 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.39).
+Download version 0.1.40 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.40).
 
 Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
+
+Installed copies check for updates at startup by default; change this in **Settings > Updates**, or check manually from **Help > Check for updates**. Choose whether to download an available update. After downloading, choose **Update now** to close WayPoint safely, apply and restart, or **Update later** to apply the staged update the next time WayPoint starts. Portable copies open the GitHub release page; download and extract the new ZIP over the existing application files.
+
+Existing WayPoint 0.1.39 installations need to install 0.1.40 once from GitHub Releases. In-app updates are available for subsequent releases.
 
 Uninstall through **Windows Settings > Apps > Installed apps**. Local workspace data is stored separately; back it up before removing it.
 

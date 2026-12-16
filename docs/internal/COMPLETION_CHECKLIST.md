@@ -156,3 +156,14 @@ SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
 - [x] Release solution builds with zero warnings/errors; locked restore passes. Full workspace smoke suite passes. One pre-existing symlink check was skipped because Windows denied creation. Actual Windows control and hidden HWND geometry probes passed during implementation.
 - [ ] Fresh hosted SQL/multi-user and installer install/uninstall validation remain external checks; SQL integration was not rerun for this release.
 - Distribution assets: WayPoint-0.1.39-source.zip, WayPoint-0.1.39-win-x64-portable.zip, WayPoint-0.1.39-win-x64-Setup.exe, each with a SHA-256 sidecar. Installer remains unsigned.
+
+## Release 0.1.40 — updater, responsive ribbon and RDP actions
+
+- [x] Help > Check for updates and a configurable startup check query the public GitHub stable release. Installed copies use the Velopack feed and checksum-verified full package; portable copies open the GitHub ZIP download page.
+- [x] Installed users choose whether to download, then choose Update now or Update later. Update now goes through WayPoint's normal shutdown path before applying and restarting. Update later is applied by Velopack on the next launch.
+- [x] After an update restart, WayPoint removes staged .nupkg and .partial files from its own updater cache. Existing settings, workspace and credential stores remain outside the app package.
+- [x] The command ribbon wraps at narrow widths and returns to one row when space is available. Tree context menus expose Open across all monitors for RDP. RDP auto-resize and startup update checks default on for new settings.
+- [x] Release solution builds with zero warnings/errors. The Velopack package feed and full .nupkg are generated and included with the release assets.
+- [ ] End-to-end in-app update from 0.1.40 must be verified against a later release. Existing 0.1.39 clients do not contain update-check code and must install 0.1.40 once manually.
+- [ ] Visual narrow-to-wide ribbon verification and installed/portable user checks remain external. SQL/Azure multi-user and fresh installer installation/uninstallation checks remain open.
+- Distribution assets: WayPoint-0.1.40-source.zip, WayPoint-0.1.40-win-x64-portable.zip, WayPoint-0.1.40-win-x64-Setup.exe and Velopack update package/feed, with SHA-256 sidecars. Installer remains unsigned.
