@@ -13,7 +13,7 @@ public partial class MainWindow
         if (viewModel.Selected is not { IsFolder: false, Protocol: "RDP" } node) { WayPointMessageDialog.Show(this, "Select an RDP connection in the tree first.", "RDP session"); return; }
         ShowRdpConnection(node);
     }
-    private void ShowRdpConnection(ConnectionNode node, bool openInWindow = false, string? initialGatewayPassword = null)
+    private void ShowRdpConnection(ConnectionNode node, bool openInWindow = false, string? initialGatewayPassword = null, bool allMonitors = false)
     {
         string sourceWorkspaceIdentity = viewModel.WorkspaceIdentity;
         var rdpProfile = viewModel.GetEffectiveRdpOptions(node.Id) ?? node.RdpOptions;
@@ -30,7 +30,7 @@ public partial class MainWindow
             if (!string.IsNullOrEmpty(storedPassword))
             {
                 sqlCredentials.CacheRdp(node, storedUsername, storedPassword, storedGatewayPassword);
-                try { StartRdpSession(node, storedUsername, storedPassword, port, null, storedGatewayPassword, openInWindow, sourceWorkspaceIdentity); }
+                try { StartRdpSession(node, storedUsername, storedPassword, port, null, storedGatewayPassword, openInWindow, sourceWorkspaceIdentity, allMonitors); }
                 catch (Exception ex)
                 {
                     var partialSession = viewModel.FindActiveSessionForConnection(node.Id);
@@ -85,7 +85,7 @@ public partial class MainWindow
                 gatewayPassword.Clear();
                 if (viewModel.IsSqlWorkspace && !string.IsNullOrEmpty(sessionPassword))
                     sqlCredentials.CacheRdp(node, username.Text, sessionPassword, sessionGatewayPassword);
-                StartRdpSession(node, username.Text, sessionPassword, sessionPort.Value, dialog, sessionGatewayPassword, openInWindow, sourceWorkspaceIdentity);
+                StartRdpSession(node, username.Text, sessionPassword, sessionPort.Value, dialog, sessionGatewayPassword, openInWindow, sourceWorkspaceIdentity, allMonitors);
             }
             catch (Exception ex) { DiagnosticLog.Write("RDP connection failed", ex); WayPointMessageDialog.Show(dialog, ex.Message, "RDP connection failed", MessageBoxButton.OK, MessageBoxImage.Error); }
         };
@@ -96,11 +96,12 @@ public partial class MainWindow
         dialog.Loaded += (_, _) => username.Focus();
         ApplyDialogFrame(dialog); dialog.ShowDialog();
     }
-    private void StartRdpSession(ConnectionNode node, string username, string password, int port, Window? credentialDialog, string? gatewayPassword = null, bool openInWindow = false, string? sourceWorkspaceIdentity = null)
+    private void StartRdpSession(ConnectionNode node, string username, string password, int port, Window? credentialDialog, string? gatewayPassword = null, bool openInWindow = false, string? sourceWorkspaceIdentity = null, bool allMonitors = false)
     {
         sourceWorkspaceIdentity ??= viewModel.WorkspaceIdentity;
         bool waitingForPreviousTransport = RdpActiveXHost.HasPendingTeardowns(node.Id);
         var options = (viewModel.GetEffectiveRdpOptions(node.Id) ?? node.RdpOptions) with { RedirectClipboard = settings.DefaultRdpClipboard };
+        if (allMonitors) options = options with { UseMultipleMonitors = true, DesktopWidth = 0, DesktopHeight = 0, SmartSizing = false };
         ConnectionSession? session = null;
         Window? sessionWindow = null;
         RdpActiveXHost? control = null;
@@ -129,10 +130,20 @@ public partial class MainWindow
                 // retire a control that never reached the visible session view.
                 if (!openInWindow) session!.LiveRdpControl = control;
                 control.AssociateConnection(node.Id);
-                control.SetAutoResizeEnabled(settings.AutoResizeRdp);
+                control.SetAutoResizeEnabled(settings.AutoResizeRdp && !allMonitors);
                 host = new System.Windows.Forms.Integration.WindowsFormsHost { Child = control };
                 var activeControl = control;
                 var activeHost = host;
+                if (allMonitors && sessionWindow is not null)
+                {
+                    var presentation = new RdpMultiMonitorWindow(sessionWindow);
+                    activeControl.NativeFullScreenRequested += enabled =>
+                    {
+                        if (!detachedWindowClosed) presentation.SetFullScreen(enabled);
+                    };
+                }
+                activeControl.NativeFullScreenFailed += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+                    WayPointMessageDialog.Show(sessionWindow ?? this, "The remote session connected, but the Windows control could not enter native fullscreen. The session remains available in this window.", "RDP fullscreen", MessageBoxButton.OK, MessageBoxImage.Warning)));
                 activeControl.TransportDisconnected += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (session is not null)
@@ -185,7 +196,7 @@ public partial class MainWindow
                     try
                     {
                         if (openInWindow ? detachedWindowClosed || sessionWindow?.IsVisible != true : session is null || !viewModel.Sessions.Contains(session)) return;
-                        activeControl.ConnectTo(node.Host, username, password, port, options, gatewayPassword);
+                        activeControl.ConnectTo(node.Host, username, password, port, options, gatewayPassword, nativeFullScreen: allMonitors);
                     }
                     catch (Exception ex)
                     {
@@ -236,6 +247,11 @@ public partial class MainWindow
             placeholder.Children.Add(status);
             var detachedWindow = CreateDetachedSessionWindow($"{node.Name} · {node.Host}", placeholder, node, sourceWorkspaceIdentity);
             sessionWindow = detachedWindow;
+            if (allMonitors)
+            {
+                nativeMultiMonitorWindows.Add(detachedWindow);
+                detachedWindow.Closed += (_, _) => nativeMultiMonitorWindows.Remove(detachedWindow);
+            }
             detachedWindow.Closing += (_, _) =>
             {
                 detachedWindowClosed = true;
@@ -248,6 +264,7 @@ public partial class MainWindow
         else
         {
             session = viewModel.AddRdpSession(node, waitingForPreviousTransport, sourceWorkspaceIdentity);
+            session.RdpCredentials = new(username, password, gatewayPassword);
         }
         credentialDialog?.Close();
         _ = StartAfterTeardownAsync();

@@ -728,7 +728,7 @@ public partial class MainWindow : Window
     {
         if (window.Tag is not string sourceWorkspace || !string.Equals(sourceWorkspace, viewModel.WorkspaceIdentity, StringComparison.OrdinalIgnoreCase) ||
             viewModel.FindById(connectionId) is not { IsFolder: false } connection) return;
-        bool allMonitors = externalRdpClients.ContainsKey(window);
+        bool allMonitors = nativeMultiMonitorWindows.Contains(window);
         window.Close();
         Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -816,6 +816,7 @@ public partial class MainWindow : Window
     }
     private void CloseSession(ConnectionSession session)
     {
+        session.RdpCredentials = null;
         bool isRdp = session.LiveRdpControl is not null;
         if (isRdp && session.NativeView is System.Windows.Forms.Integration.WindowsFormsHost host)
         {
@@ -902,11 +903,6 @@ public partial class MainWindow : Window
             var window = detachedWindows.LastOrDefault(IsDetachedSessionVisible);
             if (window is not null)
             {
-                if (externalRdpClients.TryGetValue(window, out var client))
-                {
-                    ActivateExternalRdp(client);
-                    return true;
-                }
                 if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                 window.Activate();
                 return true;

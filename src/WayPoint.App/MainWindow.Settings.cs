@@ -110,10 +110,26 @@ public partial class MainWindow
         var server = AddSettingField(databasePanel, "Server or instance", settings.SqlServer);
         var database = AddSettingField(databasePanel, "Database", settings.SqlDatabase);
         var authenticationLabel = new TextBlock { Text = "Authentication", Margin = new Thickness(0, 3, 0, 2) };
-        var auth = NameControl(new ComboBox { ItemsSource = new[] { "Windows authentication", "SQL Server authentication" }, SelectedIndex = settings.SqlIntegrated ? 0 : 1, Margin = new Thickness(0, 3, 0, 8), Padding = new Thickness(6) }, "Database authentication", authenticationLabel);
+        var auth = NameControl(new ComboBox { ItemsSource = new[] { "Windows authentication", "SQL Server authentication" }, SelectedIndex = settings.SqlIntegrated ? 0 : 1, Margin = new Thickness(0, 3, 0, 8), Padding = new Thickness(2, 6, 6, 6) }, "Database authentication", authenticationLabel);
         databasePanel.Children.Add(authenticationLabel); databasePanel.Children.Add(auth);
         var username = AddSettingField(databasePanel, "SQL username", settings.SqlUsername);
-        var password = new PasswordBox { Margin = new Thickness(0, 3, 0, 10) };
+        var sqlFieldPadding = new Thickness(2, 8, 8, 8);
+        server.Padding = database.Padding = username.Padding = sqlFieldPadding;
+        string? initialSqlPassword = null;
+        if (settings.RememberSqlPassword && !settings.SqlIntegrated &&
+            !string.IsNullOrWhiteSpace(settings.SqlServer) && !string.IsNullOrWhiteSpace(settings.SqlDatabase))
+        {
+            try
+            {
+                var savedProfile = new SqlServerProfile(settings.SqlServer, settings.SqlDatabase, UseWindowsAuthentication: false, settings.SqlUsername);
+                initialSqlPassword = WindowsCredentialStore.ReadSqlWorkspace(savedProfile)?.Password;
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or ArgumentException)
+            {
+                DiagnosticLog.Write("Saved SQL credential could not be loaded into Settings", ex);
+            }
+        }
+        var password = new PasswordBox { Password = initialSqlPassword ?? "", Padding = sqlFieldPadding, Margin = new Thickness(0, 3, 0, 10) };
         var sqlOperationCancellation = new CancellationTokenSource();
         dialog.Closed += (_, _) => { sqlOperationCancellation.Cancel(); password.Clear(); };
         var usernameLabel = (TextBlock)databasePanel.Children[databasePanel.Children.Count - 2];
@@ -406,7 +422,6 @@ public partial class MainWindow
             bool showSqlCredentials = auth.SelectedIndex != 0;
             usernameLabel.Visibility = username.Visibility = passwordLabel.Visibility = password.Visibility = showSqlCredentials ? Visibility.Visible : Visibility.Collapsed;
             rememberSqlPassword.Visibility = showSqlCredentials ? Visibility.Visible : Visibility.Collapsed;
-            if (!showSqlCredentials) password.Clear();
         }
         auth.SelectionChanged += (_, _) => UpdateSqlAuthenticationFields();
         UpdateSqlAuthenticationFields();
@@ -435,7 +450,7 @@ public partial class MainWindow
             catch (OperationCanceledException) { if (dialog.IsVisible) result.Text = "Database operation canceled."; }
             catch (SqlException ex) { DiagnosticLog.Write("SQL connection test failed", ex); if (dialog.IsVisible) result.Text = $"Connection failed (SQL error {ex.Number}). Check the server, database, permissions and TLS certificate."; }
             catch (Exception ex) { DiagnosticLog.Write("SQL connection test failed", ex); if (dialog.IsVisible) result.Text = "Connection failed. Check the server details, authentication and certificate trust."; }
-            finally { if (dialog.IsVisible) { test.IsEnabled = connect.IsEnabled = true; password.Clear(); } }
+            finally { if (dialog.IsVisible) test.IsEnabled = connect.IsEnabled = true; }
         };
         connect.Click += async (_, _) =>
         {
@@ -581,7 +596,7 @@ public partial class MainWindow
             {
                 connectCancellation.Dispose();
                 sqlWorkspaceSwitchAttempts.Complete(switchAttempt.Generation);
-                if (dialog.IsVisible) { test.IsEnabled = connect.IsEnabled = true; password.Clear(); }
+                if (dialog.IsVisible) test.IsEnabled = connect.IsEnabled = true;
             }
         };
         var databaseActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };

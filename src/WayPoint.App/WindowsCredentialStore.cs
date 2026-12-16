@@ -15,7 +15,7 @@ internal enum SqlWorkspaceCredentialAction
 }
 
 /// <summary>Stores per-connection secrets and optional SQL workspace credentials in the current user's Windows Credential Manager.</summary>
-public static class WindowsCredentialStore
+public static partial class WindowsCredentialStore
 {
     private const uint Generic = 1;
     private const uint PersistLocalMachine = 2;

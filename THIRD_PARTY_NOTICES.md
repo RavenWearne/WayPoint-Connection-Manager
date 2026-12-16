@@ -3,7 +3,8 @@
 WayPoint Connection Manager is distributed with the NuGet packages listed below. Package versions are taken from the locked `src/WayPoint.App/packages.lock.json` graph. The package publisher's copyright metadata is reproduced where present.
 
 | Package | Version | License declared by package | Copyright or author attribution |
-| --- | --- | --- |
+| --- | --- | --- | --- |
+| Velopack | 1.2.161 | MIT | Velopack Ltd. (nuspec copyright notice) |
 | BouncyCastle.Cryptography | 2.7.0 | MIT | The Legion of the Bouncy Castle Inc. |
 | Lemutec.RemoteViewing.WPF | 1.2.1 | MIT expression in NuGet metadata; the upstream repository `LICENSE.txt` identifies BSD 2-Clause | NuGet author metadata: James F. Bellinger, Lemutec; its nuspec has no copyright field. The upstream notice below retains its copyright holders. |
 | Microsoft.Bcl.Cryptography | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. |
@@ -26,6 +27,8 @@ The `Lemutec.RemoteViewing` core library is built from the modified source at re
 ## MIT license text and attributions
 
 The following resolved packages declare the MIT license in their NuGet metadata. Copyright information is taken from each package nuspec where it is present.
+
+- `Velopack` 1.2.161 — Copyright © Velopack Ltd. All rights reserved.
 
 - `BouncyCastle.Cryptography` 2.7.0 — Copyright (c) 2000–2026 The Legion of the Bouncy Castle Inc.
 - `Lemutec.RemoteViewing.WPF` 1.2.1 — NuGet authors: James F. Bellinger and Lemutec. Its nuspec does not state a copyright notice; the upstream repository's copyright and BSD 2-Clause notice are reproduced below.

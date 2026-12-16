@@ -5,6 +5,16 @@ internal static class MultiMonitorRdpChecks
 {
     internal static void Run()
     {
+        string fixtureHost = "waypoint-handoff-" + Guid.NewGuid().ToString("N") + ".example.test";
+        using (var first = WindowsCredentialStore.LeaseRdpCredential(fixtureHost, "fixture-user", "synthetic-password"))
+        {
+            using (var second = WindowsCredentialStore.LeaseRdpCredential(fixtureHost, "fixture-user", "synthetic-password")) { }
+            bool conflictRejected = false;
+            try { using var conflict = WindowsCredentialStore.LeaseRdpCredential(fixtureHost, "other-user", "other-synthetic-password"); }
+            catch (InvalidOperationException) { conflictRejected = true; }
+            if (!conflictRejected) throw new Exception("Disposing one RDP lease released another active session's credential.");
+        }
+        using (var replacement = WindowsCredentialStore.LeaseRdpCredential(fixtureHost, "other-user", "other-synthetic-password")) { }
         var options = new RdpConnectionOptions(Domain: "LAB", DesktopWidth: 800, DesktopHeight: 600,
             SmartSizing: true, RedirectClipboard: false, GatewayHost: "gateway.example.test",
             GatewayUsage: RdpGatewayUsageMethod.Always, UseConnectionCredentials: false);

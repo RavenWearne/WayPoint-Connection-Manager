@@ -32,6 +32,7 @@ public sealed class ConnectionSession : INotifyPropertyChanged
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
 
     public Guid Id { get; } = Guid.NewGuid();
+    internal SqlCachedRdpCredential? RdpCredentials { get; set; }
     public string Name { get; }
     public string Protocol { get; }
     public string Host { get; }

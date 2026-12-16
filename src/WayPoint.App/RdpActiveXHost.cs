@@ -27,6 +27,13 @@ public sealed class RdpActiveXHost : AxHost
     private int lastLoggedDisconnectState = int.MinValue;
     private int longTeardownLogged;
     private bool autoResizeEnabled;
+    private bool nativeFullScreen;
+    private bool containerFullScreenActive;
+    private MSTSCLib.IMsTscAxEvents_OnConnectedEventHandler? nativeFullScreenConnected;
+    private MSTSCLib.IMsTscAxEvents_OnRequestGoFullScreenEventHandler? requestNativeFullScreen;
+    private MSTSCLib.IMsTscAxEvents_OnRequestLeaveFullScreenEventHandler? requestNativeWindowed;
+    public event Action<bool>? NativeFullScreenRequested;
+    public event EventHandler? NativeFullScreenFailed;
     private bool baseDisposed;
     private bool disposalDeferred;
     private bool disposalQueued;
@@ -66,6 +73,7 @@ public sealed class RdpActiveXHost : AxHost
     }
     internal void SetAutoResizeEnabled(bool enabled)
     {
+        if (nativeFullScreen) enabled = false;
         if (autoResizeEnabled == enabled) return;
         autoResizeEnabled = enabled;
         if (enabled && resizeClient is not null) QueueAutoResize();
@@ -130,11 +138,68 @@ public sealed class RdpActiveXHost : AxHost
             throw new InvalidOperationException($"Windows Remote Desktop ActiveX initialization failed (HRESULT 0x{ex.HResult:X8}).", ex);
         }
     }
-    public void ConnectTo(string host, string username, string password, int port = 3389, RdpConnectionOptions? options = null, string? gatewayPassword = null)
+    public void ConnectTo(string host, string username, string password, int port = 3389, RdpConnectionOptions? options = null, string? gatewayPassword = null, bool nativeFullScreen = false)
     {
+        this.nativeFullScreen = nativeFullScreen;
+        if (nativeFullScreen) { autoResizeEnabled = false; resizeTimer.Stop(); }
         ConfigureConnection(host, username, password, port, options, gatewayPassword);
+        if (nativeFullScreen) ConfigureNativeFullScreen();
         try { ((dynamic)client!).Connect(); }
         catch (Exception ex) { throw new InvalidOperationException($"Remote Desktop failed while starting the remote session (HRESULT 0x{ex.HResult:X8}).", ex); }
+    }
+    internal void ConfigureNativeFullScreen()
+    {
+            nativeFullScreen = true;
+            autoResizeEnabled = false;
+            resizeTimer.Stop();
+            // The control negotiates monitor topology. The container handles
+            // fullscreen so its host can cover every physical display.
+            var nonScriptable = (MSTSCLib.IMsRdpClientNonScriptable3)client!;
+            nonScriptable.ConnectionBarText = "WayPoint Connection Manager";
+            dynamic rdp = client!;
+            rdp.AdvancedSettings.ContainerHandledFullScreen = 1;
+            rdp.AdvancedSettings2.DisplayConnectionBar = true;
+            var events = rdpEvents ?? throw new InvalidOperationException("The RDP control's fullscreen connection events are unavailable.");
+            if (nativeFullScreenConnected is null)
+            {
+                nativeFullScreenConnected = () =>
+                {
+                    // FullScreen is a connected-state property. Queue the change
+                    // outside the COM callback once the transport is established.
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (baseDisposed || disposalDeferred || client is null) return;
+                        try
+                        {
+                            if (((MSTSCLib.IMsRdpClient)client).Connected == 1)
+                            {
+                                containerFullScreenActive = true;
+                                NativeFullScreenRequested?.Invoke(true);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            DiagnosticLog.Write("Native RDP fullscreen could not be entered", ex);
+                            NativeFullScreenFailed?.Invoke(this, EventArgs.Empty);
+                        }
+                    }));
+                };
+                events.OnConnected += nativeFullScreenConnected;
+                requestNativeFullScreen = () =>
+                {
+                    // The host owns fullscreen. Do not ask ActiveX to create its
+                    // own primary-monitor fullscreen window over the spanning host.
+                    containerFullScreenActive = !containerFullScreenActive;
+                    NativeFullScreenRequested?.Invoke(containerFullScreenActive);
+                };
+                requestNativeWindowed = () =>
+                {
+                    containerFullScreenActive = false;
+                    NativeFullScreenRequested?.Invoke(false);
+                };
+                events.OnRequestGoFullScreen += requestNativeFullScreen;
+                events.OnRequestLeaveFullScreen += requestNativeWindowed;
+            }
     }
     public void ConfigureConnection(string host, string username, string password, int port = 3389, RdpConnectionOptions? options = null, string? gatewayPassword = null)
     {
@@ -567,6 +632,9 @@ public sealed class RdpActiveXHost : AxHost
                 disconnectPollTimer.Stop,
                 disconnectPollTimer.Dispose,
                 () => Interlocked.Exchange(ref teardownWatchdog, null)?.Dispose(),
+                () => { if (rdpEvents is not null && requestNativeFullScreen is not null) rdpEvents.OnRequestGoFullScreen -= requestNativeFullScreen; requestNativeFullScreen = null; },
+                () => { if (rdpEvents is not null && requestNativeWindowed is not null) rdpEvents.OnRequestLeaveFullScreen -= requestNativeWindowed; requestNativeWindowed = null; },
+                () => { if (rdpEvents is not null && nativeFullScreenConnected is not null) rdpEvents.OnConnected -= nativeFullScreenConnected; nativeFullScreenConnected = null; },
                 () => Interlocked.Exchange(ref rdpEventSubscriptions, null)?.Dispose(ReportCleanupFailure),
                 () => rdpEvents = null,
                 () => disconnectedHandler = null,

@@ -2934,6 +2934,20 @@ Check(gatewayTarget == WindowsCredentialStore.GetGatewayTarget(credentialNode, 3
 Check(gatewayTarget != WindowsCredentialStore.GetGatewayTarget(credentialNode, 3389, changedGatewayProfile) && gatewayTarget != WindowsCredentialStore.GetGatewayTarget(credentialNode, 3389, changedGatewayAccount), "Gateway credential targets are bound to gateway host and account");
 var separateGatewayRdp = new RdpConnectionOptions(GatewayHost: "gateway.example.test", GatewayUsage: RdpGatewayUsageMethod.Always, GatewayUsername: "gateway-ops", GatewayDomain: "EXAMPLE", UseConnectionCredentials: false);
 var separateGatewayProfileText = MultiMonitorRdpProfile.Build("rdp.example.test", 3389, "rdp-user", "", null, separateGatewayRdp);
+const string externalRdpPasswordFixture = "synthetic-rdp-password";
+const string externalGatewayPasswordFixture = "synthetic-gateway-password";
+var protectedRdpProfile = MultiMonitorRdpProfile.Build("rdp.example.test", 3389, "rdp-user",
+    externalRdpPasswordFixture, externalGatewayPasswordFixture, separateGatewayRdp);
+foreach (var credential in new[] { (Prefix: "password 51:b:", Value: externalRdpPasswordFixture),
+    (Prefix: "gatewaypassword 51:b:", Value: externalGatewayPasswordFixture) })
+{
+    string encoded = protectedRdpProfile.Split("\r\n").Single(line => line.StartsWith(credential.Prefix, StringComparison.Ordinal))[credential.Prefix.Length..];
+    Check(encoded.Length > 0 && encoded.Length % 2 == 0 && encoded.All(Uri.IsHexDigit),
+        "External RDP binary credentials use the hexadecimal format required by MSTSC");
+    byte[] decrypted = ProtectedData.Unprotect(Convert.FromHexString(encoded), null, DataProtectionScope.CurrentUser);
+    try { Check(Encoding.Unicode.GetString(decrypted) == credential.Value, "External RDP hexadecimal credential decrypts to the supplied value"); }
+    finally { CryptographicOperations.ZeroMemory(decrypted); }
+}
 Check(separateGatewayProfileText.Contains("gatewayusername:s:EXAMPLE\\gateway-ops", StringComparison.Ordinal), "External RDP profiles include the configured separate gateway account");
 string[] separateGatewayProfileLines = separateGatewayProfileText.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 Check(separateGatewayProfileLines.Count(line => line.StartsWith("gatewayusername:s:", StringComparison.Ordinal)) == 1 &&

@@ -2,7 +2,7 @@
 
 ## Install or run
 
-Download version 0.1.35 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.35).
+Download version 0.1.39 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.39).
 
 Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
 
@@ -38,7 +38,7 @@ Use **File > Switch workspace** for local workspace selection. WAYPOINT_HOME can
 
 Configure hostname/IP, username, domain and optional RD Gateway in connection properties. Global clipboard redirection is in **Settings > Connection Defaults**; reconnect active sessions after changing it.
 
-Right-click an RDP tab and choose **Open across all monitors** to launch Windows Remote Desktop Connection using your displays. Windows can show publisher or resource-sharing prompts.
+Right-click an RDP tab and choose **Open across all monitors** to open a native WayPoint session across your displays using the current session credentials. Ctrl+Alt+Break returns to windowed mode.
 
 ## Build from source
 

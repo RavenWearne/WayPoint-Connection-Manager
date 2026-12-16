@@ -2,6 +2,7 @@ using System.Configuration;
 using System.Data;
 using System.Windows;
 using System.Windows.Threading;
+using Velopack;
 
 namespace WayPoint.App;
 
@@ -14,6 +15,11 @@ public partial class App : System.Windows.Application
     internal static bool FatalShutdownRequested { get; private set; }
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Velopack launches the main executable with a short-lived lifecycle
+        // argument before completing install/update/uninstall operations. Handle
+        // those hooks before WPF creates the main window so Setup.exe gets a
+        // successful fast exit instead of a second normal application launch.
+        VelopackApp.Build().Run();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {

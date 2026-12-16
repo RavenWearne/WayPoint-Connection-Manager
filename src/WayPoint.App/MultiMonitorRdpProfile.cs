@@ -30,6 +30,8 @@ internal static class MultiMonitorRdpProfile
             $"username:s:{login}",
             "screen mode id:i:2",
             "use multimon:i:1",
+            "prompt for credentials:i:0",
+            "promptcredentialonce:i:1",
             $"session bpp:i:{options.ColorDepth}",
             $"authentication level:i:{(int)options.ServerAuthenticationLevel}",
             $"enablecredsspsupport:i:{Convert.ToInt32(options.EnableNetworkLevelAuthentication)}",
@@ -45,6 +47,7 @@ internal static class MultiMonitorRdpProfile
         {
             lines.Add($"gatewayhostname:s:{options.GatewayHost}");
             lines.Add($"gatewaycredentialssource:i:{(int)options.GatewayAuthentication}");
+            lines.Remove("promptcredentialonce:i:1");
             lines.Add($"promptcredentialonce:i:{Convert.ToInt32(options.UseConnectionCredentials)}");
             string gatewayUsername = options.UseConnectionCredentials ? login : options.GatewayUsername.Trim();
             if (!options.UseConnectionCredentials && !string.IsNullOrWhiteSpace(gatewayUsername) && !string.IsNullOrWhiteSpace(options.GatewayDomain) &&
@@ -71,7 +74,9 @@ internal static class MultiMonitorRdpProfile
             {
                 var protectedBytes = new byte[output.Size];
                 Marshal.Copy(output.Data, protectedBytes, 0, protectedBytes.Length);
-                return Convert.ToBase64String(protectedBytes);
+                // RDP's :b: fields are hexadecimal bytes, not Base64. MSTSC
+                // rejects the connection file before connecting otherwise.
+                return Convert.ToHexString(protectedBytes);
             }
             finally { LocalFree(output.Data); }
         }
@@ -102,20 +107,13 @@ internal static class MultiMonitorRdpProfile
     internal static (Process Client, string Path) Launch(string profile)
     {
         string path = Path.Combine(Path.GetTempPath(), $"WayPoint-{Guid.NewGuid():N}.rdp");
-        using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        try
         {
-            try
-            {
-                using var writer = new StreamWriter(file, Encoding.Unicode, leaveOpen: true);
-                writer.Write(profile);
-            }
-            catch
-            {
-                file.Close();
-                Delete(path);
-                throw;
-            }
+            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            using var writer = new StreamWriter(file, new UnicodeEncoding(bigEndian: false, byteOrderMark: true));
+            writer.Write(profile);
         }
+        catch { Delete(path); throw; }
         try { return (Process.Start(StartInfo(path)) ?? throw new InvalidOperationException("Windows Remote Desktop could not start."), path); }
         catch { Delete(path); throw; }
     }

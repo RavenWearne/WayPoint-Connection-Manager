@@ -11,10 +11,10 @@
     <!-- WFO0003 is a WinForms entry-point advisory; WayPoint is WPF-hosted and uses
          the manifest to establish process awareness before WPF creates HWNDs. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <Version>0.1.35</Version>
-    <AssemblyVersion>0.1.35.0</AssemblyVersion>
-    <FileVersion>0.1.35.0</FileVersion>
-    <InformationalVersion>0.1.35</InformationalVersion>
+    <Version>0.1.39</Version>
+    <AssemblyVersion>0.1.39.0</AssemblyVersion>
+    <FileVersion>0.1.39.0</FileVersion>
+    <InformationalVersion>0.1.39</InformationalVersion>
     <AssemblyName>WayPoint.ConnectionManager</AssemblyName>
     <AssemblyTitle>WayPoint Connection Manager</AssemblyTitle>
     <Authors>WayPoint</Authors>
@@ -27,6 +27,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="Lemutec.RemoteViewing.WPF" Version="1.2.1" />
     <ProjectReference Include="..\..\third_party\RemoteViewing\RemoteViewing.csproj" />
     <Resource Include="..\..\assets\waypoint.ico" Link="Assets\waypoint.ico" />

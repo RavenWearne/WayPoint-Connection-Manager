@@ -118,6 +118,11 @@
         "resolved": "10.0.16",
         "contentHash": "5yhfdxpsFqkrN6M1qVwls1XhbGsbq5QhHrs0v+fIqWixSMOvIAJ45kX4C4qfd4tioW0J2tcqTr/JD7LffetI2g=="
       },
+      "Velopack": {
+        "type": "Transitive",
+        "resolved": "1.2.161",
+        "contentHash": "OpHNacIumnkhaaX3ZlQ/TCR4YPOJvud2/PAOoWb6o+mIrLwIVA275I5wAgt4q/1O2VrJeDwR1qFQyqzG4lUArg=="
+      },
       "Lemutec.RemoteViewing": {
         "type": "Project"
       },
@@ -135,7 +140,8 @@
           "Microsoft.Extensions.Options": "[10.0.16, )",
           "Microsoft.Extensions.Primitives": "[10.0.16, )",
           "SSH.NET": "[2026.0.1, )",
-          "System.Threading.RateLimiting": "[10.0.16, )"
+          "System.Threading.RateLimiting": "[10.0.16, )",
+          "Velopack": "[1.2.161, )"
         }
       }
     }

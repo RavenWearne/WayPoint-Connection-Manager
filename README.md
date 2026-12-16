@@ -4,7 +4,7 @@ Manage remote connections in one Windows desktop application. Organize servers i
 
 ## Download
 
-Get [WayPoint Connection Manager 0.1.35](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.35).
+Get [WayPoint Connection Manager 0.1.39](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.39).
 
 | Package | Getting started |
 | --- | --- |
@@ -52,6 +52,6 @@ Organize local connections without a SQL database. Import WayPoint JSON or reada
 
 ## Compatibility
 
-RDP uses the Windows Remote Desktop control. Opening across all monitors launches Windows Remote Desktop Connection; Windows may ask for approval of local resource sharing. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.
+RDP uses the Windows Remote Desktop control. Opening across all monitors runs natively inside WayPoint and reuses the current session credentials directly. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.
 
-For 0.1.35, the Release application and smoke-test project compile with zero warnings and errors; the 0.1.35 test suites were not rerun. The previous 0.1.34 build, smoke and isolated SQL results are historical. Azure multi-user, hosted SQL, live Windows endpoint/display and installer install/uninstall verification remain outstanding. See the engineering validation records for details.
+For 0.1.39, the Release solution builds with zero warnings and errors, locked dependency restore passes, and the workspace smoke suite passes (one symlink check skipped because Windows denied symlink creation). Native monitor-window geometry and Windows control configuration checks passed; the owner confirmed live RDP across the displays. SQL integration tests were not rerun for this UI/protocol update. Azure multi-user, hosted SQL and installer install/uninstall verification remain outstanding. See the engineering validation records for details.

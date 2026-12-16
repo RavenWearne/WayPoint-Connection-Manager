@@ -146,3 +146,13 @@ SHA-256: `AC66D290590886C26BA8B8FDBEE16CE22FA943299E963BDE50674E2B0233021B`
 
 Earlier validation snapshot (also predates current source): `artifacts/WayPoint-0.1.34-validation-current-win-x64-portable.zip`<br>
 SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
+
+## Release 0.1.39 — native multi-monitor RDP and UI fixes
+
+- [x] Owner confirmed live native RDP rendering across local monitors. Current tab credentials are reused directly through the embedded ActiveX control. The action does not invoke mstsc.exe, create RDP profiles, or create TERMSRV credential entries.
+- [x] Physical host bounds cover all local displays, including negative coordinates. Native fullscreen enter/leave events restore the normal host. Auto-resize cannot collapse the desktop to one monitor.
+- [x] Dropdown field click targets, SQL masked password retention and field padding corrected. Velopack install lifecycle handling added.
+- [x] Release checkout source/project content matches the owner-tested workspace after normalizing line endings; unrelated staged workspace contents are excluded.
+- [x] Release solution builds with zero warnings/errors; locked restore passes. Full workspace smoke suite passes. One pre-existing symlink check was skipped because Windows denied creation. Actual Windows control and hidden HWND geometry probes passed during implementation.
+- [ ] Fresh hosted SQL/multi-user and installer install/uninstall validation remain external checks; SQL integration was not rerun for this release.
+- Distribution assets: WayPoint-0.1.39-source.zip, WayPoint-0.1.39-win-x64-portable.zip, WayPoint-0.1.39-win-x64-Setup.exe, each with a SHA-256 sidecar. Installer remains unsigned.
