@@ -2,13 +2,13 @@
 
 ## Install or run
 
-Download version 0.1.40 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.40).
+Download version 0.1.41 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.41).
 
 Run the Windows x64 installer for a per-user installation with a Start menu shortcut. For portable use, extract the ZIP and run **WayPoint.ConnectionManager.exe**. Both packages include the .NET runtime. Verify the download against its SHA-256 sidecar. The installer is unsigned, so Windows may show an unknown-publisher warning.
 
 Installed copies check for updates at startup by default; change this in **Settings > Updates**, or check manually from **Help > Check for updates**. Choose whether to download an available update. After downloading, choose **Update now** to close WayPoint safely, apply and restart, or **Update later** to apply the staged update the next time WayPoint starts. Portable copies open the GitHub release page; download and extract the new ZIP over the existing application files.
 
-Existing WayPoint 0.1.39 installations need to install 0.1.40 once from GitHub Releases. In-app updates are available for subsequent releases.
+WayPoint 0.1.40 and later can update from **Help > Check for updates**. WayPoint 0.1.39 and earlier do not include the updater and must install 0.1.40 or later once from GitHub Releases.
 
 Uninstall through **Windows Settings > Apps > Installed apps**. Local workspace data is stored separately; back it up before removing it.
 
@@ -43,6 +43,8 @@ Use **File > Switch workspace** for local workspace selection. WAYPOINT_HOME can
 Configure hostname/IP, username, domain and optional RD Gateway in connection properties. Global clipboard redirection is in **Settings > Connection Defaults**; reconnect active sessions after changing it.
 
 Right-click an RDP tab and choose **Open across all monitors** to open a native WayPoint session across your displays using the current session credentials. Ctrl+Alt+Break returns to windowed mode.
+
+Right-click an RDP connection and choose **Export RDP and Login Details...** to save a ZIP containing an `.rdp` profile and `Login Details.txt`. The text file contains the RDP password in plain text (and a separate gateway password when configured). WayPoint warns before saving; store the ZIP in a trusted location and delete it when no longer needed. If WayPoint has no saved or active-session password, it asks for one for this export only and does not remember it. The `.rdp` profile itself contains no password.
 
 ## Build from source
 

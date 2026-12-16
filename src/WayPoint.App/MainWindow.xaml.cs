@@ -587,7 +587,10 @@ public partial class MainWindow : Window
                     Add("Connect in new window", ContextOpenNewWindow_Click, "Ctrl+Shift+Enter");
                 }
                 if (ConnectionProtocolResolver.Resolve(selected.Protocol) == ConnectionProtocolKind.Rdp)
+                {
                     Add("Open across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
+                    Add("Export RDP and Login Details...", (_, _) => ExportRdpAndLoginDetails(selected.Id));
+                }
                 AddSessionActions(menu, selected);
                 Separate();
                 Add(selected.IsFavorite ? "Remove from favorites" : "Add to favorites", ContextFavorite_Click);
@@ -615,7 +618,10 @@ public partial class MainWindow : Window
                 Add("Connect in new window", ContextOpenNewWindow_Click, "Ctrl+Shift+Enter");
             }
             if (ConnectionProtocolResolver.Resolve(selected.Protocol) == ConnectionProtocolKind.Rdp)
+            {
                 Add("Open across all monitors", (_, _) => OpenSelectedAcrossAllMonitors(selected.Id));
+                Add("Export RDP and Login Details...", (_, _) => ExportRdpAndLoginDetails(selected.Id));
+            }
             AddSessionActions(menu, selected);
             Separate();
             Add("Duplicate connection", ContextDuplicate_Click, "Ctrl+D");

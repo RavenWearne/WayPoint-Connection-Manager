@@ -7,7 +7,7 @@ namespace WayPoint.App;
 
 internal static class MultiMonitorRdpProfile
 {
-    internal static string Build(string host, int port, string username, string password, string? gatewayPassword, RdpConnectionOptions options)
+    internal static string Build(string host, int port, string username, string password, string? gatewayPassword, RdpConnectionOptions options, bool promptForCredentials = false)
     {
         if (string.IsNullOrWhiteSpace(host) || port is < 1 or > 65535 || !options.IsValid())
             throw new ArgumentException("The RDP endpoint or profile is invalid.");
@@ -30,7 +30,7 @@ internal static class MultiMonitorRdpProfile
             $"username:s:{login}",
             "screen mode id:i:2",
             "use multimon:i:1",
-            "prompt for credentials:i:0",
+            $"prompt for credentials:i:{Convert.ToInt32(promptForCredentials)}",
             "promptcredentialonce:i:1",
             $"session bpp:i:{options.ColorDepth}",
             $"authentication level:i:{(int)options.ServerAuthenticationLevel}",
@@ -60,6 +60,9 @@ internal static class MultiMonitorRdpProfile
             lines.Add($"gatewaypassword 51:b:{ProtectPassword(gatewayPassword)}");
         return string.Join("\r\n", lines) + "\r\n";
     }
+
+    internal static string BuildForExport(string host, int port, string username, RdpConnectionOptions options) =>
+        Build(host, port, username, password: "", gatewayPassword: null, options: options, promptForCredentials: true);
 
     private static string ProtectPassword(string password)
     {

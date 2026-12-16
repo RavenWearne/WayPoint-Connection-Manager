@@ -1,19 +1,15 @@
-# WayPoint Connection Manager 0.1.40
+# WayPoint Connection Manager 0.1.41
 
 ## What's new
 
-- **Check for updates:** Help > Check for updates checks the public GitHub release. Installed copies can download the checksum-verified Velopack package, then choose **Update now** or **Update later**. Update later applies the staged package on the next launch. WayPoint saves settings and closes active sessions safely before restarting.
-- **Startup update checks:** A setting controls whether WayPoint checks GitHub at startup. It is enabled by default. Portable copies can check for releases and open the GitHub download page; replacing a portable copy remains a manual ZIP update.
-- **Update cleanup:** After an update restarts WayPoint, it clears the downloaded package and partial files from the app's updater cache. Velopack also removes obsolete files during startup.
-- **Responsive command ribbon:** Ribbon controls wrap onto additional rows in narrow windows instead of showing a horizontal scrollbar, then return to one row as the window widens.
-- **Tree context menu:** RDP connections now include **Open across all monitors** on right-click.
-- **RDP resize default:** Automatically resize RDP sessions to fit their window is on by default for new installations and settings files. A saved preference is retained.
+- **Export RDP and Login Details:** Right-click an RDP connection in the tree and save a ZIP containing an `.rdp` connection profile and `Login Details.txt`. The profile contains no password; the text file contains the RDP password in plain text and includes a separate RD Gateway password when required. WayPoint warns before saving. Missing passwords can be entered for this export and are not saved by WayPoint.
+- **In-app update from 0.1.40:** Installed copies can check GitHub, download the release package, and choose Update now or Update later. Update now closes sessions safely, applies the package and reopens WayPoint. Update later applies it on the next launch.
 
 ## Distribution
 
 Windows x64 installer and portable ZIP include the .NET runtime. The installer is unsigned, so Windows may display an unknown-publisher warning. SHA-256 sidecars are provided. The installer update feed and full Velopack package are attached for in-app updates.
 
-Existing WayPoint 0.1.39 installations need to install 0.1.40 once from GitHub Releases. In-app updates are available for subsequent releases.
+WayPoint 0.1.39 and earlier do not contain the updater and need to install 0.1.40 or 0.1.41 manually once. Portable copies check GitHub and open the release page; the new portable ZIP must be extracted over the existing app files.
 
 ## SQL migration
 

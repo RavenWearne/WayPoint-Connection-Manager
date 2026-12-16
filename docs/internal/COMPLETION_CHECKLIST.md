@@ -167,3 +167,12 @@ SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
 - [ ] End-to-end in-app update from 0.1.40 must be verified against a later release. Existing 0.1.39 clients do not contain update-check code and must install 0.1.40 once manually.
 - [ ] Visual narrow-to-wide ribbon verification and installed/portable user checks remain external. SQL/Azure multi-user and fresh installer installation/uninstallation checks remain open.
 - Distribution assets: WayPoint-0.1.40-source.zip, WayPoint-0.1.40-win-x64-portable.zip, WayPoint-0.1.40-win-x64-Setup.exe and Velopack update package/feed, with SHA-256 sidecars. Installer remains unsigned.
+
+## Release 0.1.41 — RDP credential export
+
+- [x] RDP connection tree context menus in SQL and local workspaces expose **Export RDP and Login Details...**.
+- [x] Save dialog creates one ZIP with an `.rdp` profile and `Login Details.txt`; credentials are not written to loose files. The profile prompts for credentials and contains no password directives.
+- [x] The app displays a plain-text credential warning before saving. Missing credentials can be supplied for this export only and are not persisted. Temporary archive files are deleted after normal completion or failure; diagnostic messages avoid including credential values.
+- [x] Release solution builds with zero warnings/errors; installer, portable archive, source archive and Velopack update assets are packaged and SHA-256 checked against the published assets.
+- [ ] Owner validation of the exported ZIP and RDP launch, and fresh Windows install/uninstall, remains external. Installer remains unsigned.
+- Distribution assets: WayPoint-0.1.41-source.zip, WayPoint-0.1.41-win-x64-portable.zip, WayPoint-0.1.41-win-x64-Setup.exe and Velopack update package/feed, with SHA-256 sidecars.
