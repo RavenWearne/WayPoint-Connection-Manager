@@ -1,0 +1,86 @@
+name: Bug report
+description: Report a reproducible problem in WayPoint Connection Manager.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve WayPoint. **Do not include passwords, credentials, tokens, connection strings, production server names/IPs, database names, or unredacted logs/screenshots.** Use a test connection and redact sensitive details before posting.
+  - type: input
+    id: version
+    attributes:
+      label: WayPoint version
+      description: Find this in Help > About.
+      placeholder: 0.1.42
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area affected
+      options:
+        - RDP
+        - SSH
+        - VNC
+        - Telnet
+        - Web connection
+        - SQL workspace
+        - mRemoteNG migration
+        - Connection tree
+        - Settings or appearance
+        - Installer or updater
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: workspace
+    attributes:
+      label: Workspace type
+      options:
+        - Local workspace
+        - SQL workspace
+        - Not applicable or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Include the exact error text or HRESULT if one appeared. Remove sensitive details.
+      placeholder: Describe the problem clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a test environment and omit real hostnames, addresses, and account names.
+      placeholder: |
+        1. Open...
+        2. Choose...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: What did you expect WayPoint to do?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics or screenshots (optional)
+      description: Review files and screenshots before attaching. Remove credentials, connection strings, real host/IP/database names, usernames, and local file paths.
+      placeholder: Paste only the relevant redacted error or diagnostic excerpt.
+    validations:
+      required: false

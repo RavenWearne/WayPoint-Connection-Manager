@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest an improvement or new capability.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the user need and the behavior that would solve it. **Do not include passwords, credentials, tokens, connection strings, production server names/IPs, database names, or confidential customer information.**
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - RDP
+        - SSH, VNC, or Telnet
+        - SQL workspace or mRemoteNG migration
+        - Connection tree and organization
+        - Settings or appearance
+        - Installer or updater
+        - Accessibility
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Explain the task or workflow that is difficult today.
+      placeholder: As a WayPoint user, I need...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like WayPoint to do?
+      description: Describe the behavior you have in mind. Screenshots or sketches are welcome if they contain no sensitive information.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or additional context (optional)
+      description: Mention workarounds you have tried or constraints we should consider.
+    validations:
+      required: false
