@@ -2,7 +2,7 @@
 
 ## Install or run
 
-Download version 0.1.45 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.45).
+Download version 0.2.0 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.0).
 
 For feature walkthroughs, see the [WayPoint User Guide](docs/USER_GUIDE.md) or open **Help > Documentation** in the application.
 
@@ -34,7 +34,7 @@ Multiple WayPoint users can share the database. Tree changes are checked every 1
 
 ### Importing hosted connections
 
-From a writable SQL workspace, use **File > Import connections** or a folder's **Import connections here** action. Choose the flat WayPoint JSON import format; it can reference templates saved by the current Windows user, override template name/host/username/port values, and provide relative folder paths. Matching name, protocol, host, port and username records are skipped and counted. Connection and missing-folder inserts are transactional. A JSON import containing passwords is a credential-bearing file: protect it and remove it after import. WayPoint encrypts passwords for SQL before storage.
+From a writable SQL workspace, use **File > Import connections**. Choose the flat WayPoint JSON import format; it can reference templates saved by the current Windows user, override template name/host/username/port values, and provide relative folder paths. Matching name, protocol, host, port and username records are skipped and counted. Connection and missing-folder inserts are transactional. A JSON import containing passwords is a credential-bearing file: protect it and remove it after import. WayPoint encrypts passwords for SQL before storage.
 
 WayPoint remembers the connected database for its next launch. Windows authentication uses your Windows account. With SQL authentication, enable **Remember SQL password securely in Windows Credential Manager** to reconnect without re-entering the password.
 

@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.1.45 is the current source version. It adds the compact hamburger command ribbon, centered ribbon and window-control geometry, a unified connection-tree expand/collapse control, clearer SQL import entry points, and a fix for SQL import's out-of-order column reads. Hosted JSON imports remain transactional, template-aware, folder-aware and duplicate-counted. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
+WayPoint 0.2.0 is the current source version. It preserves the 0.1.45 compact hamburger ribbon and SQL import improvements, and allows encrypted SQL credential imports to use the workspace's already-authenticated connection-list key without forcing key rotation. A public mRemoteNG default key remains publicly known; key rotation stays available as an optional security hardening step. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
 
 ## Implemented
 

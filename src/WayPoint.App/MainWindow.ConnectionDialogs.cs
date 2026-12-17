@@ -176,7 +176,12 @@ public partial class MainWindow
         bool containsPasswords = items.Any(item => !string.IsNullOrEmpty(item.Password));
         string target = destination is null ? "the SQL connection tree" : $"{viewModel.GetFolderDisplayPath(destination.Id)} and its specified subfolders";
         string confirmation = $"Import {items.Count:N0} connection record{(items.Count == 1 ? "" : "s")} into {target}? Existing connections with the same name, protocol, host, port, username and (for RDP) domain will be skipped. The result will report the skipped count.";
-        if (containsPasswords) confirmation += " Password values will be encrypted for SQL storage; the selected JSON file itself remains a credential-bearing file and should be kept private and removed when no longer needed.";
+        if (containsPasswords)
+        {
+            confirmation += " Password values will be encrypted for SQL storage; the selected JSON file itself remains a credential-bearing file and should be kept private and removed when no longer needed.";
+            if (MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(sqlWorkspaceContexts.Current?.RootPassword))
+                confirmation += " This database still uses mRemoteNG's publicly known default key, which WayPoint will keep unchanged; anyone who knows that default can decrypt the stored passwords.";
+        }
         if (WayPointMessageDialog.Show(this, confirmation, "Import hosted connections", MessageBoxButton.OKCancel,
                 containsPasswords ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.OK) return;
 

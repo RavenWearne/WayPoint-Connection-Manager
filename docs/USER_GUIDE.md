@@ -25,7 +25,7 @@ WayPoint supports a shared database workspace. Prepared clients check for connec
 
 ### Import hosted connections
 
-In a writable SQL workspace, open the hamburger navigation menu and choose **File > Import connections**, or right-click a folder and choose **Import connections here**. Import is available when the connected database is prepared for WayPoint writes. If the database is read-only or unprepared, the menu explains what needs to be done first. Select a flat JSON array whose records can include these fields:
+In a writable SQL workspace, open the hamburger navigation menu and choose **File > Import connections**. Import is available when the connected database is prepared for WayPoint writes. If the database is read-only or unprepared, the File menu explains what needs to be done first. Select a flat JSON array whose records can include these fields:
 
 ```json
 [
@@ -42,9 +42,9 @@ In a writable SQL workspace, open the hamburger navigation menu and choose **Fil
 
 Field names are case-insensitive; spaces and punctuation do not affect field matching. A template name is looked up in the current Windows user's saved templates. Values supplied in the file for connection name, hostname, username and port override corresponding template values; the template supplies the protocol and remaining settings. Without a template, a record needs a hostname and uses its optional `Protocol` value or the protocol selected in **Settings > Connection Defaults**.
 
-Tree directories are relative, accept `/` or `\\`, and create any missing folders. WayPoint reuses one unambiguous same-name folder under the same parent. A blank directory places the connection at the SQL tree root, or in the folder selected for **Import connections here**. A connection is considered already present when name, protocol, host, port and username match; RDP domain is included, and SSH usernames retain case sensitivity. Names, protocol, host and RDP usernames are compared without regard to case. Matches already in SQL and repeated within the file are skipped. Passwords are not part of the duplicate comparison, and skipped rows are never changed. WayPoint reports the skipped connection count. New folders and connections are inserted in one transaction; any failed insert rolls the complete batch back.
+Tree directories are relative, accept `/` or `\\`, and create any missing folders. WayPoint reuses one unambiguous same-name folder under the same parent. A blank directory places the connection at the SQL tree root. A connection is considered already present when name, protocol, host, port and username match; RDP domain is included, and SSH usernames retain case sensitivity. Names, protocol, host and RDP usernames are compared without regard to case. Matches already in SQL and repeated within the file are skipped. Passwords are not part of the duplicate comparison, and skipped rows are never changed. WayPoint reports the skipped connection count. New folders and connections are inserted in one transaction; any failed insert rolls the complete batch back.
 
-The JSON file can contain plain-text passwords. Keep it protected and out of source control, then remove it after import. WayPoint encrypts imported SQL passwords for the database's mRemoteNG connection-list key before storing them. The import summary and diagnostics do not include password values.
+The JSON file can contain plain-text passwords. Keep it protected and out of source control, then remove it after import. WayPoint encrypts imported SQL passwords with the database's currently authenticated connection-list key and does not rotate that key. A database using mRemoteNG's publicly known default key keeps that key's existing security limitation; key rotation is optional in **Settings > Database**. The import summary and diagnostics do not include password values.
 
 ### Migrating an mRemoteNG database
 

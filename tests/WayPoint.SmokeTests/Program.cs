@@ -822,7 +822,15 @@ Check(encryptedSqlCredential != cryptoProbe && MRemoteNgSqlCredentialCrypto.Decr
     "SQL credential encryption round-trips with the mRemoteNG root-key format");
 Check(MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(MRemoteNgSqlCredentialCrypto.DefaultRootKey) &&
     !MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey("private-test-root-key"),
-    "WayPoint recognizes and can block the public legacy root key for new credentials");
+    "WayPoint recognizes the public legacy root key while keeping Credential Manager storage policy distinct");
+using var publicDefaultCrypto = MRemoteNgSqlCredentialCrypto.CreateWriteContext(MRemoteNgSqlCredentialCrypto.DefaultRootKey);
+Guid publicDefaultCredentialId = Guid.NewGuid();
+string publicDefaultCredential = MRemoteNgSqlCredentialCrypto.EncryptForNewCredential(
+    cryptoProbe, MRemoteNgSqlCredentialCrypto.DefaultRootKey, publicDefaultCredentialId, "Password");
+Check(SqlCredentialCryptoContext.IsRowBoundEnvelope(publicDefaultCredential) &&
+    MRemoteNgSqlCredentialCrypto.Decrypt(publicDefaultCredential, MRemoteNgSqlCredentialCrypto.DefaultRootKey,
+        publicDefaultCredentialId, "Password") == cryptoProbe,
+    "New SQL credentials encrypt and round-trip with the existing public default key without requiring key rotation");
 string privateRootKey = "private-test-root-key";
 using var privateCrypto = MRemoteNgSqlCredentialCrypto.CreateWriteContext(privateRootKey);
 Guid boundCredentialId = Guid.NewGuid();
@@ -932,12 +940,16 @@ try
     throw new Exception("A SQL credential envelope beyond the bounded reader size was accepted");
 }
 catch (InvalidDataException ex) when (ex.Message.Contains("supported SQL read size", StringComparison.Ordinal)) { }
-try
-{
-    MRemoteNgSqlCredentialCrypto.EncryptForNewCredential(cryptoProbe, MRemoteNgSqlCredentialCrypto.DefaultRootKey, Guid.NewGuid(), "Password");
-    throw new Exception("A new SQL credential was encrypted with the public default root key");
-}
-catch (InvalidOperationException ex) when (ex.Message.Contains("public default", StringComparison.Ordinal)) { }
+var defaultCredentialWriter = new SqlConnectionWriter(new SqlServerProfile("localhost", "crypto_fixture", true),
+    mRemoteRootPassword: MRemoteNgSqlCredentialCrypto.DefaultRootKey);
+var defaultWriteNode = new ConnectionNode { Name = "Default-key credential fixture", Protocol = "SSH", Host = "ssh-default.test" };
+var defaultWriteValues = defaultCredentialWriter.GetValues(defaultWriteNode, null, 0, includeCredentialColumns: true,
+    credentialInput: new SqlCredentialWriteInput(cryptoProbe, null));
+string defaultWriterEnvelope = (string)defaultWriteValues["Password"]!;
+Check(SqlCredentialCryptoContext.IsRowBoundEnvelope(defaultWriterEnvelope) &&
+    MRemoteNgSqlCredentialCrypto.Decrypt(defaultWriterEnvelope, MRemoteNgSqlCredentialCrypto.DefaultRootKey,
+        defaultWriteNode.Id, "Password") == cryptoProbe,
+    "SQL writer accepts the database's existing default key for encrypted credential writes");
 static async Task<byte[]> ReadExactlyAsync(Stream stream, int count, CancellationToken cancellationToken)
 {
     var result = new byte[count];
@@ -2906,6 +2918,15 @@ var authenticatedSqlCredentials = SqlConnectionReader.MapRows(authenticatedSqlCr
 var authenticatedSqlCredential = authenticatedSqlCredentials.Roots.Single();
 Check(authenticatedSqlCredentials.Credentials[authenticatedSqlCredential.Id] is { Password: var mappedPassword, GatewayPassword: "gateway-fixture" } && mappedPassword == cryptoProbe,
     "SQL row mapping reads purpose-bound credentials into the separate runtime credential result alongside legacy mRemoteNG credentials");
+var publicDefaultSqlRows = authenticatedSqlCredentialRows.Clone();
+publicDefaultSqlRows.Rows.Clear();
+Guid publicDefaultMappedId = Guid.NewGuid();
+string publicDefaultMappedCipher = publicDefaultCrypto.EncryptForConnection(cryptoProbe, publicDefaultMappedId, "Password");
+publicDefaultSqlRows.Rows.Add(publicDefaultMappedId.ToString("B"), "", 1, "Public-default-key SQL fixture", "Connection", "ssh-default.test", "SSH", 22, "waypoint",
+    publicDefaultMappedCipher, "", "Warn");
+var mappedPublicDefaultSql = SqlConnectionReader.MapDatabaseRows(publicDefaultSqlRows, MRemoteNgSqlCredentialCrypto.DefaultRootKey);
+Check(mappedPublicDefaultSql.Credentials[publicDefaultMappedId] is { Password: var mappedDefaultPassword } && mappedDefaultPassword == cryptoProbe,
+    "SQL row mapping decrypts WayPoint credential envelopes while preserving the existing public default key");
 var rowBoundSqlRows = authenticatedSqlCredentialRows.Clone();
 Guid rowBoundSqlId = Guid.NewGuid();
 string rowBoundSqlPassword = privateCrypto.EncryptForConnection("row-bound-fixture", rowBoundSqlId, "Password");

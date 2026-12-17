@@ -1,13 +1,20 @@
-# WayPoint Connection Manager 0.1.45
+# WayPoint Connection Manager 0.2.0
 
 ## What's new
 
-- **Compact ribbon:** File, View, Tools and Help now sit behind an accent-colored hamburger menu that expands inline. Quick Connect and the primary actions share a reduced-height command ribbon. Ribbon icons, labels and window controls use centered geometry, and the connection tree has one control that switches between Expand and Collapse.
-- **Hosted import access:** Import connections is available from the navigation menu and from a folder's right-click menu in a writable SQL workspace. New folders created from a folder context menu are nested under that folder. A read-only or unprepared SQL workspace explains why import is unavailable.
-- **SQL import fix:** Fixed the SQL duplicate scan that could fail with a `SequentialAccess` column-order exception. Added an isolated integration regression for a successful import followed by a duplicate skip.
-- **Template-aware imports retained:** Hosted JSON imports continue to resolve saved templates, apply supplied name, hostname, username, port and password values, create or reuse folder paths, and count matching connections that are skipped. Folder creation and connection inserts remain in one SQL transaction; failed batches roll back as a unit.
+- **Import SQL passwords without key changes:** Passwords included in SQL imports are encrypted using the workspace's currently authenticated connection-list key. Import does not rotate the key, change the root marker, or ask users to enter a new key.
+- **Read imported credentials with the existing key:** WayPoint now recognizes its authenticated credential envelopes when the current key is mRemoteNG's public default, while keeping the current database key unchanged. Legacy-only refreshes do not derive an unnecessary WayPoint encryption key.
+- **Optional key rotation remains available:** Settings can still rotate live and archived credentials to a private key when the organization chooses to do so. Rotation now also handles WayPoint envelopes written while the default key was active.
+- **Clear default-key notice:** When an import includes passwords and the SQL workspace still uses mRemoteNG's publicly known default key, the confirmation explains that those stored passwords remain decryptable by anyone who knows that key. The import itself proceeds without changing it.
 
-Import files can contain passwords in plain text. Keep them in a protected location, do not commit them, and remove them after import. Imported SQL passwords are encrypted before storage.
+## Included from 0.1.45
+
+- **Compact ribbon:** File, View, Tools and Help sit behind an accent-colored hamburger menu that expands inline. Quick Connect and the primary actions share a reduced-height command ribbon. Ribbon icons, labels and window controls use centered geometry, and the connection tree has one control that switches between Expand and Collapse.
+- **Hosted import access:** Import connections is available from the File menu in a writable SQL workspace. New folders created from a folder context menu are nested under that folder. A read-only or unprepared SQL workspace explains why import is unavailable.
+- **SQL import fix:** Fixed the SQL duplicate scan that could fail with a `SequentialAccess` column-order exception. Added an isolated integration regression for a successful import followed by a duplicate skip.
+- **Template-aware imports:** Hosted JSON imports resolve saved templates, apply supplied name, hostname, username, port and password values, create or reuse requested folder paths, and count connections skipped as duplicates. Folder creation and connection inserts run in one SQL transaction; failed batches roll back as a unit.
+
+Import files can contain passwords in plain text. Keep them protected and out of source control, and remove them after import. Imported SQL passwords are encrypted before storage. A database that retains mRemoteNG's public default key retains that key's existing security limitations; key rotation is optional and does not happen during import.
 
 ## Distribution
 

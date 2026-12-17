@@ -647,13 +647,11 @@ public partial class MainWindow : Window
             else if (selected is { IsFolder: true })
             {
                 Add("New subfolder here…", (_, _) => NewFolderUnder(selected.Id)).IsEnabled = viewModel.IsSqlWorkspaceWritable;
-                Add("Import connections here…", (_, _) => ImportConnections(selected.Id)).IsEnabled = viewModel.IsSqlWorkspaceWritable;
                 AddFolderExpansionToggle(selected.Id);
             }
             else if (selected is null)
             {
                 Add("New folder…", NewFolder_Click).IsEnabled = viewModel.IsSqlWorkspaceWritable;
-                Add("Import connections…", Import_Click).IsEnabled = viewModel.IsSqlWorkspaceWritable;
             }
             return;
         }
@@ -691,7 +689,6 @@ public partial class MainWindow : Window
             templatesMenu.Items.Add(new MenuItem { Header = "Loading…", IsEnabled = false });
             templatesMenu.SubmenuOpened += UseTemplateMenu_Opened;
             menu.Items.Add(templatesMenu);
-            Add("Import connections here…", (_, _) => ImportConnections(selected.Id));
             Separate();
             Add("Rename and defaults…", Edit_Click, "F2");
             Add("Move folder…", Move_Click);
@@ -705,7 +702,6 @@ public partial class MainWindow : Window
             Add("New folder…", NewFolder_Click);
             Add("New connection from template…", ChooseTemplate_Click);
             Separate();
-            Add("Import connections…", Import_Click);
             Add("Export connections…", Export_Click);
             Add("Undo delete", Restore_Click);
         }

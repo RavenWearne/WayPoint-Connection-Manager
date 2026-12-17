@@ -270,6 +270,12 @@ catch (InvalidOperationException ex) when (ex.Message.Contains("Initialization i
 if (!await manager.IsReadyAsync(profile)) throw new InvalidOperationException("The non-empty initialization rejection changed the isolated schema.");
 var writer = new SqlConnectionWriter(profile);
 var reader = new SqlConnectionReader();
+var defaultKeySnapshot = await reader.LoadAsync(profile, mRemoteRootPassword: MRemoteNgSqlCredentialCrypto.DefaultRootKey);
+bool defaultKeyAuthenticated = defaultKeySnapshot.SuppliedRootPasswordAuthenticated;
+string? defaultKeyImportPassword = defaultKeyAuthenticated
+    ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
+    : null;
+var defaultKeyImportWriter = new SqlConnectionWriter(profile, null, MRemoteNgSqlCredentialCrypto.DefaultRootKey);
 var importOrdinalProbe = new ConnectionNode
 {
     Name = $"WayPoint SQL import ordinal probe {Guid.NewGuid():N}",
@@ -279,7 +285,7 @@ var importOrdinalProbe = new ConnectionNode
     RdpOptions = new RdpConnectionOptions()
 };
 string importFolderName = $"WayPoint SQL import folder probe {Guid.NewGuid():N}";
-var importOrdinalItem = new SqlConnectionImportItem(importOrdinalProbe, [importFolderName], null);
+var importOrdinalItem = new SqlConnectionImportItem(importOrdinalProbe, [importFolderName], defaultKeyImportPassword);
 var importSiblingProbe = new ConnectionNode
 {
     Name = $"WayPoint SQL import sibling probe {Guid.NewGuid():N}",
@@ -310,21 +316,33 @@ var rollbackProbeTwo = new ConnectionNode
 };
 try
 {
-    var firstImport = await writer.ImportConnectionsAsync([importOrdinalItem], null);
+    var firstImport = await defaultKeyImportWriter.ImportConnectionsAsync([importOrdinalItem], null);
     Require(firstImport.ImportedCount == 1 && firstImport.SkippedDuplicateCount == 0 && firstImport.CreatedFolderCount == 1,
         "A hosted SQL import inserts a new uniquely named connection.");
-    var reusedFolderImport = await writer.ImportConnectionsAsync(
+    if (defaultKeyAuthenticated)
+    {
+        var importedSnapshot = await reader.LoadAsync(profile, mRemoteRootPassword: MRemoteNgSqlCredentialCrypto.DefaultRootKey);
+        Require(importedSnapshot.Credentials.TryGetValue(importOrdinalProbe.Id, out var importedCredentials) &&
+            importedCredentials.Password == defaultKeyImportPassword,
+            "A hosted SQL import stores and reloads its password under the existing public default key without rotating it.");
+        Console.WriteLine("SQL import password round-tripped under the existing public default key without rotation.");
+    }
+    else
+    {
+        Console.WriteLine("The public-default-key SQL import password probe was skipped because the approved fixture uses a private connection-list key.");
+    }
+    var reusedFolderImport = await defaultKeyImportWriter.ImportConnectionsAsync(
         [new SqlConnectionImportItem(importSiblingProbe, [importFolderName], null)], null);
     Require(reusedFolderImport.ImportedCount == 1 && reusedFolderImport.CreatedFolderCount == 0,
         "A hosted SQL import reuses one existing same-name destination folder.");
-    var repeatedImport = await writer.ImportConnectionsAsync([importOrdinalItem], null);
+    var repeatedImport = await defaultKeyImportWriter.ImportConnectionsAsync([importOrdinalItem], null);
     Require(repeatedImport.ImportedCount == 0 && repeatedImport.SkippedDuplicateCount == 1,
         "A repeated hosted SQL import skips a matching name without changing the existing connection.");
 
     bool rolledBack = false;
     try
     {
-        await writer.ImportConnectionsAsync(
+        await defaultKeyImportWriter.ImportConnectionsAsync(
         [
             new SqlConnectionImportItem(rollbackProbeOne, [rollbackFolderName], null),
             new SqlConnectionImportItem(rollbackProbeTwo, [rollbackFolderName], null)
@@ -340,7 +358,7 @@ finally
     var importCleanupSnapshot = await reader.LoadAsync(profile);
     foreach (string folderName in new[] { importFolderName, rollbackFolderName })
         if (Flatten(importCleanupSnapshot.Roots).FirstOrDefault(node => node.IsFolder && node.Name == folderName) is { } importedFolder)
-            await writer.DeleteSubtreeAsync(importedFolder, "WayPoint SQL import integration cleanup");
+            await defaultKeyImportWriter.DeleteSubtreeAsync(importedFolder, "WayPoint SQL import integration cleanup");
 }
 Console.WriteLine("Hosted SQL import insert, duplicate, folder reuse, rollback, and out-of-order reader checks passed.");
 var ambiguousCommitProbe = new ConnectionNode

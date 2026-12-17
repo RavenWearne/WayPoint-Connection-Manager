@@ -245,22 +245,38 @@ public sealed class SqlConnectionReader
 
     public static SqlConnectionTreeReadResult MapRows(DataTable rows, string? mRemoteRootPassword = null)
     {
-        using var credentialCrypto = mRemoteRootPassword is not null && !MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(mRemoteRootPassword)
-            ? new SqlCredentialCryptoContext(mRemoteRootPassword)
-            : null;
+        using var credentialCrypto = CreateCredentialCryptoContext(rows, mRemoteRootPassword);
         return MapRowsCore(rows, mRemoteRootPassword, credentialCrypto, null);
     }
 
     internal static SqlConnectionTreeReadResult MapDatabaseRows(DataTable rows, string? mRemoteRootPassword, string? workspaceIdentity = null)
     {
-        using var credentialCrypto = mRemoteRootPassword is not null && !MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(mRemoteRootPassword)
-            ? new SqlCredentialCryptoContext(mRemoteRootPassword)
-            : null;
+        using var credentialCrypto = CreateCredentialCryptoContext(rows, mRemoteRootPassword);
         try { return MapRowsCore(rows, mRemoteRootPassword, credentialCrypto, workspaceIdentity); }
         catch (Exception ex) when (ex is CryptographicException or FormatException or InvalidCastException or OverflowException or ArgumentException)
         {
             throw new InvalidDataException("The SQL connection table contains malformed or unverifiable connection data.", ex);
         }
+    }
+
+    private static SqlCredentialCryptoContext? CreateCredentialCryptoContext(DataTable rows, string? rootPassword)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (string.IsNullOrWhiteSpace(rootPassword)) return null;
+        if (!MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(rootPassword))
+            return new SqlCredentialCryptoContext(rootPassword);
+
+        // Most mRemoteNG databases using the public default contain only legacy CBC values.
+        // Avoid deriving a WayPoint key on every refresh unless an authenticated WayPoint
+        // envelope is actually present in one of the credential columns.
+        foreach (string columnName in new[] { "Password", "RDGatewayPassword" })
+        {
+            if (!rows.Columns.Contains(columnName)) continue;
+            foreach (DataRow row in rows.Rows)
+                if (row[columnName] is string value && SqlCredentialCryptoContext.IsAuthenticatedEnvelope(value))
+                    return new SqlCredentialCryptoContext(rootPassword);
+        }
+        return null;
     }
 
     private static SqlConnectionTreeReadResult MapRowsCore(DataTable rows, string? mRemoteRootPassword, SqlCredentialCryptoContext? credentialCrypto, string? workspaceIdentity)

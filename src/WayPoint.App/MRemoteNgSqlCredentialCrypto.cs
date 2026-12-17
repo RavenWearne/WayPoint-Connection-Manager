@@ -17,8 +17,6 @@ internal static class MRemoteNgSqlCredentialCrypto
         if (string.IsNullOrEmpty(plaintext)) return "";
         if (string.IsNullOrWhiteSpace(rootPassword))
             throw new InvalidOperationException("Unlock the mRemoteNG connection-list password before saving a SQL credential. Passwords are never written in plaintext.");
-        if (IsPublicDefaultRootKey(rootPassword))
-            throw new InvalidOperationException("This SQL workspace still uses mRemoteNG's public default connection-list password. Change and re-encrypt the connection-list credentials with a private password before saving a new credential.");
         using var crypto = new SqlCredentialCryptoContext(rootPassword);
         return crypto.EncryptForConnection(plaintext, connectionId, purpose);
     }
@@ -27,8 +25,6 @@ internal static class MRemoteNgSqlCredentialCrypto
     {
         if (string.IsNullOrWhiteSpace(rootPassword))
             throw new InvalidOperationException("Unlock the mRemoteNG connection-list password before saving a SQL credential. Passwords are never written in plaintext.");
-        if (IsPublicDefaultRootKey(rootPassword))
-            throw new InvalidOperationException("This SQL workspace still uses mRemoteNG's public default connection-list password. Change and re-encrypt the connection-list credentials with a private password before saving a new credential.");
         return new SqlCredentialCryptoContext(rootPassword);
     }
 

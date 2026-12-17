@@ -97,8 +97,10 @@ public sealed class SqlCredentialRotationService
             if (!MRemoteNgSqlCredentialCrypto.AuthenticatesRoot(oldProtected, currentRootPassword))
                 throw new InvalidOperationException("The current connection-list key did not authenticate against dbo.tblRoot. No credentials were changed.");
 
-            using var oldCrypto = MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(currentRootPassword)
-                ? null : new SqlCredentialCryptoContext(currentRootPassword);
+            // A workspace may have authenticated WayPoint envelopes written while it retained
+            // mRemoteNG's public default root key. Legacy rows still use the CBC fallback in
+            // Reencrypt; this context is needed only for authenticated WayPoint envelopes.
+            using var oldCrypto = new SqlCredentialCryptoContext(currentRootPassword);
             using var newCrypto = new SqlCredentialCryptoContext(newRootPassword);
             Guid operationId = Guid.NewGuid();
             int liveUpdated = await RotateLiveRowsAsync(connection, transaction, connectionColumns, oldCrypto,

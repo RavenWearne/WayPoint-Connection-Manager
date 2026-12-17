@@ -1,9 +1,20 @@
 # WayPoint completion checklist
 
-## Current source 0.1.45
+## Current source 0.2.0
+
+- [x] Allow password-bearing SQL imports to keep the workspace's authenticated connection-list key, including mRemoteNG's public default; encrypt through WayPoint's authenticated row-bound envelope and leave the root marker unchanged.
+- [x] Read WayPoint authenticated credential envelopes when the public default key is active, without deriving a credential key on legacy-only default-key refreshes.
+- [x] Preserve optional key rotation for live and archived credentials, including envelopes created under the default key.
+- [x] Explain in the import confirmation and user guide that the public default remains publicly known and is unchanged by import.
+- [x] Locked restore, Release build (0 warnings/errors), workspace smoke suite, and approved isolated SQL integration passed. A password-bearing import round-tripped under the test database's existing default key without rotation; the full SQL suite needed one rerun after an intermittent LocalDB metadata timeout.
+- [x] Build the 0.2.0 portable ZIP and verify its six-entry allowlist, SNI license, published-file hashes, documentation and executable version 0.2.0.0. Generate the per-user installer, Velopack package/feed and SHA-256 sidecars; installer is unsigned.
+- [ ] Create the 0.2.0 source archive and publish the stable GitHub release with the 0.1.45 notes retained.
+- [ ] Manually verify password-bearing import from the portable app on the approved isolated test workspace; external Azure/multi-user and install/uninstall checks remain owner-side validation.
+
+## Historical source 0.1.45
 
 - [x] Add the compact hamburger navigation and reduced-height command ribbon, center ribbon labels and icons, and use one connection-tree expand/collapse control.
-- [x] Keep connection import available from the navigation menu and folder context menu in writable SQL workspaces; give read-only/unprepared workspaces a clear disabled-state reason.
+- [x] Keep connection import in the File menu only; explain when a read-only or unprepared SQL workspace cannot import.
 - [x] Fix SQL import's out-of-order duplicate-scan reads by using buffered column access. The approved isolated SQL integration run verified insert, duplicate skip count, folder reuse, transaction rollback, and cleanup.
 - [x] Update the smoke suite to use explicit fixtures for behaviors that formerly relied on demo data. Full smoke suite passed.
 - [x] Restore locked dependencies and build the Release solution with zero warnings or errors. The workspace smoke suite and SQL integration suite passed; SQL checks were limited to the approved `WayPointMRemoteTestDb`.
