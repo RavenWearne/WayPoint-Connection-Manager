@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.2.2 is the current source version. SSH now uses OpenSSH-style first-use trust and the user's `.ssh/known_hosts` file, avoiding manual fingerprint entry while blocking changed or revoked keys. The app retains 0.2.1's immediate visibility and count report after SQL imports, and 0.2.0's use of the already-authenticated database key without forced rotation. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
+WayPoint 0.2.2 is the current stable release. SSH now uses OpenSSH-style first-use trust and the user's `.ssh/known_hosts` file, avoiding manual fingerprint entry while blocking changed or revoked keys. The app retains 0.2.1's immediate visibility and count report after SQL imports, and 0.2.0's use of the already-authenticated database key without forced rotation. The release includes source, portable, installer and updater assets with SHA-256 sidecars. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
 
 ## Implemented
 

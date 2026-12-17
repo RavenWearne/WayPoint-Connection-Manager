@@ -10,8 +10,8 @@
 - [x] Implement OpenSSH known_hosts first-use trust: display the SHA-256 fingerprint, save accepted public host keys to the current user's `.ssh/known_hosts`, automatically verify later connections, and reject changed or revoked keys. Keep explicit per-connection pins optional.
 - [x] Locked restore and Release solution build passed with zero warnings or errors. Workspace smoke tests cover OpenSSH plain/hashed known_hosts entries, nonstandard ports, accepted-key persistence, refused first-use trust, and changed/revoked key rejection. No SQL schema or integration changes were made.
 - [x] Build and verify the 0.2.2 portable ZIP: six-entry allowlist, exact locked SNI license, published-file hashes, documentation and executable version 0.2.2.0. Generate the unsigned per-user installer, Velopack feed/package and SHA-256 sidecars.
-- [ ] Create the 0.2.2 source archive and publish the stable GitHub release with prior notes retained.
-- [ ] Manually verify first-use SSH trust, known_hosts interoperability and changed-key rejection against an owner-approved SSH endpoint; Azure/multi-user and install/uninstall checks remain owner-side validation.
+- [x] Create the 0.2.2 source archive and publish the stable GitHub release with prior notes retained: https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.2. All 18 release assets and SHA-256 sidecars were uploaded.
+- [ ] Manually verify the first-use prompt, accepted key persistence and changed-key rejection against an owner-approved SSH endpoint. The file format was recognized by Windows OpenSSH `ssh-keygen`; Azure/multi-user and install/uninstall checks remain owner-side validation.
 
 ## Historical source 0.1.45
 

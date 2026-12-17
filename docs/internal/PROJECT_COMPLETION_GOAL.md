@@ -2,7 +2,7 @@
 
 ## Goal
 
-Finish the current application source and publish versioned source, portable and installer packages, without connecting to production, running live user sessions, or testing against live remote endpoints. Version 0.2.2 is the current source version; hosted, Azure and Windows environment checks remain owner-side validation items.
+WayPoint 0.2.2 source, portable and installer packages are published. This release adds first-use SSH host-key trust through Windows OpenSSH `known_hosts`. The remaining validation gates require the owner's Azure, live SSH, Windows display and installer environments; no production service or live remote endpoint was used for this release.
 
 ## 1. Establish one accurate project status
 
