@@ -1,6 +1,16 @@
 # WayPoint completion checklist
 
-## Current source 0.2.2
+## Current source 0.2.3
+
+- [x] Consolidate the compact hamburger ribbon, SQL/mRemoteNG workspace and import workflows, multi-user tree refresh, and SSH first-use trust into the 0.2.3 release summary.
+- [x] Make SSH terminal output follow new lines, process ANSI clear-screen sequences, and support Ctrl+Shift+C copy / Ctrl+Shift+V paste in docked and detached sessions.
+- [x] Update the application version, installation/download links and release documentation for 0.2.3.
+- [x] Restore locked dependencies, build Release with zero warnings or errors, and pass the workspace smoke suite. The dangling-symlink subcase was skipped because Windows denied symlink creation.
+- [x] Build and verify the 0.2.3 portable ZIP, unsigned per-user installer, Velopack package/feed, source archive and SHA-256 sidecars.
+- [x] Publish the stable GitHub release with source, portable, installer and updater assets.
+- [ ] Validate new SSH terminal behavior against a live SSH endpoint; Azure multi-user, Windows display and installer install/uninstall checks remain owner-side validation.
+
+## Historical source 0.2.2
 
 - [x] Allow password-bearing SQL imports to keep the workspace's authenticated connection-list key, including mRemoteNG's public default; encrypt through WayPoint's authenticated row-bound envelope and leave the root marker unchanged.
 - [x] Read WayPoint authenticated credential envelopes when the public default key is active, without deriving a credential key on legacy-only default-key refreshes.
