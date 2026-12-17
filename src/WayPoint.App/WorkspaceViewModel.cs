@@ -446,6 +446,36 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
         Refilter();
     }
+
+    internal void RevealImportedSqlConnections(IReadOnlyList<SqlConnectionImportItem> items, Guid? destinationFolderId)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (!IsSqlWorkspace) throw new InvalidOperationException("Imported SQL connections can only be revealed in a SQL workspace.");
+
+        Search = "";
+        ShowAll();
+        var destination = destinationFolderId is Guid id ? Find(roots, id) : null;
+        if (destinationFolderId.HasValue && destination is null)
+            throw new InvalidOperationException("The SQL import destination is no longer available after refresh.");
+        if (destination is not null) destination.IsExpanded = true;
+
+        foreach (var item in items)
+        {
+            IEnumerable<ConnectionNode> siblings = destination is null ? roots : destination.Children;
+            foreach (string folderName in item.FolderPath)
+            {
+                var folder = siblings.FirstOrDefault(node => node.IsFolder &&
+                    node.Name.Trim().Equals(folderName.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (folder is null) break;
+                folder.IsExpanded = true;
+                siblings = folder.Children;
+            }
+        }
+
+        var firstImported = items.FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.Node.SqlConstantId));
+        if (firstImported is not null) Selected = Find(roots, firstImported.Node.Id);
+    }
+
     public void ReturnToLocalWorkspace()
     {
         if (localRootsBeforeSql is null) return;

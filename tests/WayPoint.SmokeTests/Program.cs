@@ -3835,6 +3835,33 @@ Check(sqlRefreshState.Search.Length > 0 && sqlRefreshState.Selected?.Id == sqlSt
 sqlRefreshState.ShowSqlWorkspace([sqlReloadSnapshotFolder], "Offline refresh check", writable: false, workspaceIdentity: "server-b|Offline refresh check");
 Check(sqlRefreshState.TreeMode == "All", "Switching to a different SQL workspace starts in All connections");
 
+var importedSqlConnection = new ConnectionNode { Name = "Imported SQL host", Protocol = "SSH", Host = "imported.example.test" };
+var importedSqlNested = new ConnectionNode { Name = "Nested", Protocol = "Folder", IsExpanded = false, Children = [importedSqlConnection] };
+var importedSqlFolder = new ConnectionNode { Name = "Imported group", Protocol = "Folder", IsExpanded = false, Children = [importedSqlNested] };
+var sqlImportVisibility = new WorkspaceViewModel(Path.Combine(testDir, "sql-import-visibility", "connections.json"));
+sqlImportVisibility.ShowSqlWorkspace([importedSqlFolder], "SQL import visibility", writable: true,
+    workspaceIdentity: "server-a|SQL import visibility");
+sqlImportVisibility.ShowFavorites();
+sqlImportVisibility.Search = "will-not-match";
+var importedSqlRecord = new ConnectionNode
+{
+    Id = importedSqlConnection.Id,
+    Name = importedSqlConnection.Name,
+    Protocol = importedSqlConnection.Protocol,
+    Host = importedSqlConnection.Host,
+    SqlConstantId = "{" + importedSqlConnection.Id.ToString("D").ToUpperInvariant() + "}"
+};
+sqlImportVisibility.RevealImportedSqlConnections(
+    [new SqlConnectionImportItem(importedSqlRecord, ["Imported group", "Nested"], null)], destinationFolderId: null);
+Check(sqlImportVisibility.TreeMode == "All" && sqlImportVisibility.Search == "" &&
+      sqlImportVisibility.FilteredRoots.Single().Id == importedSqlFolder.Id,
+    "Revealing imported SQL connections clears filtering and restores the complete tree");
+Check(importedSqlFolder.IsExpanded && importedSqlNested.IsExpanded && sqlImportVisibility.Selected?.Id == importedSqlConnection.Id,
+    "Revealing an imported SQL connection expands its folder path and selects the new record");
+Check(MainWindow.FormatSqlImportSummary(new SqlConnectionImportResult(4, 2, 1)) ==
+      "Imported 4 connections; 2 existing connections skipped. Created 1 folder.",
+    "SQL import confirmation reports imported, duplicate and created-folder counts clearly");
+
 var largeStorePath = Path.Combine(testDir, "large-store.json");
 var largeImportPath = Path.Combine(testDir, "large-import.json");
 var largeFolder = new ConnectionNode { Name = "Fleet", Protocol = "Folder", Children = new(Enumerable.Range(0, 5000).Select(i => new ConnectionNode { Name = $"Node {i:D5}", Protocol = "SSH", Host = $"host-{i:D5}.example.test" })) };

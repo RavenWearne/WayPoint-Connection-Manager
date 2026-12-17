@@ -1,6 +1,10 @@
-# WayPoint Connection Manager 0.2.0
+# WayPoint Connection Manager 0.2.1
 
 ## What's new
+
+- **Visible SQL imports:** After a successful import, WayPoint clears the search, returns to the full connection tree, expands imported folder paths and selects the first imported connection. The completion message reports how many connections were imported and how many already existed and were skipped.
+
+## Included from 0.2.0
 
 - **Import SQL passwords without key changes:** Passwords included in SQL imports are encrypted using the workspace's currently authenticated connection-list key. Import does not rotate the key, change the root marker, or ask users to enter a new key.
 - **Read imported credentials with the existing key:** WayPoint now recognizes its authenticated credential envelopes when the current key is mRemoteNG's public default, while keeping the current database key unchanged. Legacy-only refreshes do not derive an unnecessary WayPoint encryption key.

@@ -204,7 +204,7 @@ public partial class MainWindow
         {
             var mutation = await sqlWorkspaceMutations.ExecuteAsync(generation,
                 (writer, cancellationToken) => writer.ImportConnectionsAsync(items, destination, cancellationToken),
-                selectId: destination?.Id, expandFolderId: destination?.Id);
+                refreshOverride: (_, expectedGeneration) => RefreshSqlImportAndRevealAsync(items, destination?.Id, expectedGeneration));
             string operation = FormatSqlImportSummary(mutation.Value);
             if (!mutation.RefreshSucceeded)
             {
@@ -231,6 +231,18 @@ public partial class MainWindow
             WayPointMessageDialog.Show(this, ex.Message, "Import failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { ApplySqlWorkspaceUi(); }
+    }
+
+    private async Task<bool> RefreshSqlImportAndRevealAsync(
+        IReadOnlyList<SqlConnectionImportItem> items, Guid? destinationFolderId, long expectedGeneration)
+    {
+        Guid? firstImportedId = items.FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.Node.SqlConstantId))?.Node.Id;
+        bool refreshed = await ReloadSqlWorkspaceAfterWriteAsync(
+            selectId: firstImportedId, expandFolderId: destinationFolderId, expectedGeneration: expectedGeneration);
+        if (!refreshed || !sqlWorkspaceGeneration.IsCurrent(expectedGeneration) || !viewModel.IsSqlWorkspace) return false;
+
+        viewModel.RevealImportedSqlConnections(items, destinationFolderId);
+        return sqlWorkspaceGeneration.IsCurrent(expectedGeneration);
     }
 
     private IReadOnlyList<SqlConnectionImportItem> BuildSqlConnectionImportItems(IReadOnlyList<WayPointImportRecord> records, ConnectionNode? destination)
@@ -296,8 +308,13 @@ public partial class MainWindow
         return current;
     }
 
-    private static string FormatSqlImportSummary(SqlConnectionImportResult result) =>
-        $"Imported {result.ImportedCount:N0} connection{(result.ImportedCount == 1 ? "" : "s")}; skipped {result.SkippedDuplicateCount:N0} because they already exist; created {result.CreatedFolderCount:N0} folder{(result.CreatedFolderCount == 1 ? "" : "s")}.";
+    internal static string FormatSqlImportSummary(SqlConnectionImportResult result)
+    {
+        string summary = $"Imported {result.ImportedCount:N0} connection{(result.ImportedCount == 1 ? "" : "s")}; {result.SkippedDuplicateCount:N0} existing connection{(result.SkippedDuplicateCount == 1 ? "" : "s")} skipped.";
+        if (result.CreatedFolderCount > 0)
+            summary += $" Created {result.CreatedFolderCount:N0} folder{(result.CreatedFolderCount == 1 ? "" : "s")}.";
+        return summary;
+    }
     private void Restore_Click(object sender, RoutedEventArgs e)
     {
         if (!RequireWritableLocalWorkspace()) return;
