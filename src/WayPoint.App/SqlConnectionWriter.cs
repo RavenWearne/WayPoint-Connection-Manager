@@ -145,7 +145,9 @@ public sealed class SqlConnectionWriter
                 read.Transaction = transaction;
                 read.CommandTimeout = 30;
                 read.CommandText = $"SELECT [ConstantID],[ParentID],[Name],[Type],[Hostname],[Protocol],[Port],[Username],{domainExpression} FROM [dbo].[tblCons] WITH (UPDLOCK,HOLDLOCK);";
-                await using var reader = await read.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
+                // Duplicate detection reads selected values out of ordinal order (for example,
+                // Hostname after Port). SequentialAccess rejects those reads on SqlClient.
+                await using var reader = await read.ExecuteReaderAsync(CommandBehavior.Default, cancellationToken).ConfigureAwait(false);
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
                     string id = ReadSqlText(reader, 0);

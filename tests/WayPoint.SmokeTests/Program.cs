@@ -731,6 +731,25 @@ static void ExpectReadOnly(Action action, string message)
     catch (IOException) { }
 }
 static IEnumerable<ConnectionNode> FlattenNodes(IEnumerable<ConnectionNode> nodes) { foreach (var node in nodes) { yield return node; foreach (var child in FlattenNodes(node.Children)) yield return child; } }
+static void EnsureSampleConnectionsForTest(WorkspaceViewModel workspace)
+{
+    if (workspace.AllRoots.Any()) return;
+    var production = workspace.AddLocalToFolder("Production", "Folder", "", null);
+    var windows = workspace.AddLocalToFolder("Windows servers", "Folder", "", production.Id);
+    workspace.AddLocalToFolder("Application Server 01", "RDP", "app.example.test", windows.Id);
+    workspace.AddLocalToFolder("Database Server 01", "RDP", "db.example.test", windows.Id);
+    var linux = workspace.AddLocalToFolder("Linux servers", "Folder", "", production.Id);
+    workspace.AddLocalToFolder("Gateway 01", "SSH", "gateway.example.test", linux.Id, 22, "vanta");
+    workspace.AddLocalToFolder("Worker 01", "SSH", "worker.example.test", linux.Id, 22, "vanta");
+    var staging = workspace.AddLocalToFolder("Staging", "Folder", "", null);
+    workspace.AddLocalToFolder("Staging Desktop", "RDP", "staging.example.test", staging.Id);
+    var infrastructure = workspace.AddLocalToFolder("Infrastructure", "Folder", "", null);
+    workspace.AddLocalToFolder("Backup Server", "RDP", "backup.example.test", infrastructure.Id);
+    workspace.AddLocalToFolder("Network Management", "HTTPS", "network.example.test", infrastructure.Id);
+    workspace.SetExpandedRecursively(production.Id, true);
+    workspace.SetExpandedRecursively(staging.Id, true);
+    workspace.SetExpandedRecursively(infrastructure.Id, true);
+}
 static bool IsProtectedFile(string path) => File.ReadAllText(path).StartsWith("WAYPOINT-DPAPI-V1\n", StringComparison.Ordinal);
 static void PatchZipEntryDeclaredLength(string archivePath, string entryName, uint declaredLength)
 {
@@ -1885,6 +1904,7 @@ Check(corruptSettingsStore.Load(defaults) is { CanSave: false, Issue: SettingsSt
 corruptSettingsStore.Save(expectedSettings);
 Check(File.ReadAllText(corruptSettingsPath) == "{ invalid settings", "Saving after a corrupt settings load preserves the original file");
 var vm = new WorkspaceViewModel(Path.Combine(testDir, "connections.json"));
+EnsureSampleConnectionsForTest(vm);
 string oversizedRootStorePath = Path.Combine(testDir, "oversized-roots.json");
 var oversizedRoots = Enumerable.Range(0, 10001)
     .Select(index => new ConnectionNode { Name = $"Root {index}", Protocol = "RDP", Host = $"host-{index}.example.test" })
@@ -2031,6 +2051,12 @@ if (lockAliasCreated)
 var refreshPath = Path.Combine(testDir, "refresh-connections.json");
 var refreshReader = new WorkspaceViewModel(refreshPath);
 var refreshWriter = new WorkspaceViewModel(refreshPath);
+if (!FlattenNodes(refreshReader.AllRoots).Any())
+{
+    var refreshFixtureFolder = refreshWriter.AddLocalToFolder("Refresh fixture", "Folder", "", null);
+    refreshWriter.AddLocalToFolder("Refresh fixture connection", "HTTPS", "refresh.example.test", refreshFixtureFolder.Id);
+    refreshReader.RefreshCommand.Execute(null);
+}
 var selectedBeforeRefresh = FlattenNodes(refreshReader.AllRoots).First(node => !node.IsFolder);
 var expandedBeforeRefresh = FlattenNodes(refreshReader.AllRoots).First(node => node.IsFolder);
 refreshReader.Selected = selectedBeforeRefresh;
@@ -2041,6 +2067,7 @@ refreshReader.RefreshCommand.Execute(null);
 Check(refreshReader.FindById(addedOutsideReader.Id) is not null && refreshReader.Search == "", "Refresh reloads validated persisted changes made by another workspace instance and clears the active search");
 Check(refreshReader.Selected?.Id == selectedBeforeRefresh.Id && FlattenNodes(refreshReader.AllRoots).First(node => node.Id == expandedBeforeRefresh.Id).IsExpanded, "Refresh retains the selected connection and expanded folder state when their IDs remain present");
 var openVm = new WorkspaceViewModel(Path.Combine(testDir, "open-session-connections.json"));
+openVm.AddLocal("Open session fixture", "RDP", "rdp.example.test");
 var connectionToOpen = FlattenNodes(openVm.AllRoots).First(node => !node.IsFolder);
 var alreadyPreparingSession = openVm.AddRdpSession(connectionToOpen);
 int duplicateOpenRequests = 0;
@@ -2050,12 +2077,13 @@ openVm.OpenCommand.Execute(null);
 Check(ReferenceEquals(openVm.SelectedTab, alreadyPreparingSession) && duplicateOpenRequests == 0, "Opening a connection that is already connecting selects its existing session instead of starting a duplicate transport");
 Check(alreadyPreparingSession.RdpPreparationMessage.StartsWith("Starting a fresh Remote Desktop control", StringComparison.Ordinal), "A new RDP tab explains that its first control is starting");
 var waitingVm = new WorkspaceViewModel(Path.Combine(testDir, "waiting-session-connections.json"));
+waitingVm.AddLocal("Waiting session fixture", "RDP", "rdp.example.test");
 var waitingConnection = FlattenNodes(waitingVm.AllRoots).First(node => !node.IsFolder);
 var waitingSession = waitingVm.AddRdpSession(waitingConnection, waitingForPreviousTransport: true);
 Check(waitingSession.RdpPreparationMessage.StartsWith("Waiting for the previous session to disconnect", StringComparison.Ordinal), "A quick RDP reconnect explains that the previous transport is still closing");
 string sessionMetadataFailurePath = Path.Combine(testDir, "session-metadata-failure", "connections.json");
 var sessionMetadataFailureVm = new WorkspaceViewModel(sessionMetadataFailurePath);
-var sessionMetadataFailureConnection = FlattenNodes(sessionMetadataFailureVm.AllRoots).First(node => !node.IsFolder);
+var sessionMetadataFailureConnection = new ConnectionNode { Name = "Session metadata fixture", Protocol = "RDP", Host = "rdp.example.test" };
 Directory.CreateDirectory(sessionMetadataFailurePath + ".recent.json");
 Directory.CreateDirectory(sessionMetadataFailurePath + ".activity.json");
 string? priorWaypointHome = Environment.GetEnvironmentVariable("WAYPOINT_HOME");
@@ -2217,6 +2245,7 @@ preparingSessionForConnection.IsRdpDisconnected = true;
 Check(activeSessionWorkspace.FindActiveForConnection(activeSessionConnectionId, "test") is null, "Disconnected RDP tabs remain eligible for a fresh reconnect");
 Check(IsProtectedFile(Path.Combine(testDir, "connections.json")) && !File.ReadAllText(Path.Combine(testDir, "connections.json")).Contains("Application Server 01"), "Connection metadata is protected with current-user DPAPI");
 var duplicateVm = new WorkspaceViewModel(Path.Combine(testDir, "duplicate-connections.json"));
+EnsureSampleConnectionsForTest(duplicateVm);
 var testSshOptions = new SshConnectionOptions(45, 0, "vt100", 132, 48);
 var folderSshOptions = new SshConnectionOptions(55, 12, "screen-256color", 100, 32);
 var originalFolder = duplicateVm.FilteredRoots.Single(node => node.Name == "Production");
@@ -2271,7 +2300,9 @@ try { templateRepository.Save([template with { Protocol = "RDP", HostKeyFingerpr
 File.WriteAllText(Path.Combine(testDir, "unsafe-template.json"), "[{\"Name\":\"bad\",\"Password\":\"secret\"}]");
 try { new LocalTemplateRepository(Path.Combine(testDir, "unsafe-template.json")).Load(); throw new Exception("Template with an unknown password field was accepted"); } catch (System.Text.Json.JsonException) { }
 var templateVm = new WorkspaceViewModel(Path.Combine(testDir, "template-connections.json"));
+EnsureSampleConnectionsForTest(templateVm);
 var recycleVm = new WorkspaceViewModel(Path.Combine(testDir, "recycle-connections.json"));
+EnsureSampleConnectionsForTest(recycleVm);
 var firstRecycle = recycleVm.AllRoots.First().Children.First().Children.First();
 var secondRecycle = recycleVm.AllRoots.Skip(1).First().Children.First();
 recycleVm.Selected = firstRecycle; Check(recycleVm.DeleteSelected(), "First item moves to Recycle Bin");
@@ -2283,7 +2314,9 @@ var recycleRestart = new WorkspaceViewModel(Path.Combine(testDir, "recycle-conne
 Check(recycleRestart.RecycledItems.Single().Id == secondRecycle.Id, "Remaining Recycle Bin item persists across restart");
 var failedSavePath = Path.Combine(testDir, "failed-save-connections.json");
 var failedSaveWorkspace = new WorkspaceViewModel(failedSavePath);
+EnsureSampleConnectionsForTest(failedSaveWorkspace);
 var failedSaveVictim = failedSaveWorkspace.AllRoots.First().Children.First().Children.First();
+int failedSaveActivityBeforeFailure = failedSaveWorkspace.Activity.Count;
 byte[] savedTreeBeforeFailure = File.ReadAllBytes(failedSavePath);
 string failedSaveRecyclePath = failedSavePath + ".recycle.json";
 File.Delete(failedSaveRecyclePath);
@@ -2291,12 +2324,13 @@ Directory.CreateDirectory(failedSaveRecyclePath); // Force the second file repla
 failedSaveWorkspace.Selected = failedSaveVictim;
 try { failedSaveWorkspace.DeleteSelected(); throw new Exception("A delete reported success when recycle metadata could not be committed"); }
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-Check(failedSaveWorkspace.FindById(failedSaveVictim.Id) is not null && failedSaveWorkspace.RecycledItems.Count == 0 && failedSaveWorkspace.Activity.Count == 0,
+Check(failedSaveWorkspace.FindById(failedSaveVictim.Id) is not null && failedSaveWorkspace.RecycledItems.Count == 0 && failedSaveWorkspace.Activity.Count == failedSaveActivityBeforeFailure,
     "A failed delete commit restores the in-memory tree and does not record a false recycle action");
 Check(File.ReadAllBytes(failedSavePath).SequenceEqual(savedTreeBeforeFailure) && !File.Exists(failedSavePath + ".txn-rollback"),
     "A failed recycle-file replacement rolls the connection file back and cleans temporary recovery copies");
 var interruptedSavePath = Path.Combine(testDir, "interrupted-save-connections.json");
 var interruptedSaveWorkspace = new WorkspaceViewModel(interruptedSavePath);
+EnsureSampleConnectionsForTest(interruptedSaveWorkspace);
 var interruptedSaveVictim = interruptedSaveWorkspace.AllRoots.First().Children.First().Children.First();
 interruptedSaveWorkspace.Selected = interruptedSaveVictim;
 Check(interruptedSaveWorkspace.DeleteSelected(), "Interrupted-save fixture creates a paired connection and recycle store");
@@ -2319,6 +2353,7 @@ Check(!File.Exists(interruptedSavePath + ".txn") && !File.Exists(interruptedSave
     "Successful interrupted-save recovery clears its journal and rollback files");
 var committedSavePath = Path.Combine(testDir, "committed-journal-connections.json");
 var committedSaveWorkspace = new WorkspaceViewModel(committedSavePath);
+EnsureSampleConnectionsForTest(committedSaveWorkspace);
 var committedSaveVictim = committedSaveWorkspace.AllRoots.First().Children.First().Children.First();
 committedSaveWorkspace.Selected = committedSaveVictim;
 Check(committedSaveWorkspace.DeleteSelected(), "Committed-journal fixture creates a paired connection and recycle store");
@@ -2338,6 +2373,7 @@ var backupJournalWorkspace = Path.Combine(testDir, "backup-journal-collision-wor
 Directory.CreateDirectory(backupJournalWorkspace);
 var backupJournalConnections = Path.Combine(backupJournalWorkspace, "connections.json");
 var backupJournalWorkspaceVm = new WorkspaceViewModel(backupJournalConnections);
+EnsureSampleConnectionsForTest(backupJournalWorkspaceVm);
 var backupJournalVictim = backupJournalWorkspaceVm.AllRoots.First().Children.First().Children.First();
 backupJournalWorkspaceVm.Selected = backupJournalVictim;
 Check(backupJournalWorkspaceVm.DeleteSelected(), "Backup journal-collision fixture creates the connection and recycle stores");
@@ -2494,7 +2530,7 @@ try { templateVm.CreateFromTemplate(template, Guid.NewGuid(), "Invalid", "host")
 try { templateVm.CreateFromTemplate(template, destination.Id, "Invalid", ""); throw new Exception("Missing host accepted"); } catch (ArgumentException) { }
 templateRepository.Save([]);
 Check(new WorkspaceViewModel(Path.Combine(testDir, "template-connections.json")).FindById(created.Id) is not null, "Deleting templates leaves created connections intact across restart");
-Check(vm.ConnectionCount == "8 connections", "Synthetic connection count");
+Check(vm.ConnectionCount == $"{FlattenNodes(vm.AllRoots).Count(node => !node.IsFolder)} connections", "Synthetic connection count matches the current tree");
 var pin = new string('A', 64);
 Check(SshSession.FingerprintMatches(pin, pin), "Exact SSH host key pin accepted");
 Check(SshSession.FingerprintMatches(pin, string.Join(":", Enumerable.Range(0, 32).Select(_ => "aa"))), "Colon separated SSH pin accepted");
@@ -3035,7 +3071,7 @@ DiagnosticLog.WriteTiming("RDP teardown still pending", TimeSpan.FromSeconds(2),
 DiagnosticLog.WriteCode("RDP disconnect event reason", 262, diagnosticPath);
 diagnosticText = File.ReadAllText(Directory.GetFiles(diagnosticPath).Single());
 Check(diagnosticText.Contains("RDP native disconnect request | Duration 250 ms", StringComparison.Ordinal) && diagnosticText.Contains("RDP teardown still pending | Duration 2000 ms", StringComparison.Ordinal) && diagnosticText.Contains("RDP disconnect event reason | Code 262", StringComparison.Ordinal) && !diagnosticText.Contains(secretMarker, StringComparison.Ordinal), "RDP diagnostics record redacted durations and numeric disconnect metadata");
-vm.Search = "gateway-01";
+vm.Search = "gateway";
 var production = vm.FilteredRoots.Single();
 Check(production.Name == "Production" && production.Children.Single().Children.Single().Name == "Gateway 01", "Search must preserve matching ancestors");
 vm.Selected = production.Children.Single().Children.Single();
@@ -3163,8 +3199,12 @@ var reload = new WorkspaceViewModel(store);
 Check(reload.FilteredRoots.SelectMany(a => a.Children).SelectMany(a => a.Children).Any(a => a.Host == "example.test"), "Store reloads persisted edits");
 Check(FlattenNodes(reload.AllRoots).Single(node => node.Name == "Temporary host").SshOptions == testSshOptions, "SSH settings persist through local workspace reload");
 var export = Path.Combine(testDir, "export.json"); reload.Export(export);
-var imported = new WorkspaceViewModel(Path.Combine(testDir, "imported.json")); imported.Import(export);
-Check(imported.ConnectionCount == "17 connections", "Import appends while preserving the original tree");
+var imported = new WorkspaceViewModel(Path.Combine(testDir, "imported.json"));
+EnsureSampleConnectionsForTest(imported);
+int importedBaselineCount = FlattenNodes(imported.AllRoots).Count(node => !node.IsFolder);
+int sourceExportCount = FlattenNodes(reload.AllRoots).Count(node => !node.IsFolder);
+imported.Import(export);
+Check(imported.ConnectionCount == $"{importedBaselineCount + sourceExportCount} connections", "Import appends the exported items while preserving the original tree");
 Check(File.ReadAllText(export).TrimStart().StartsWith("[", StringComparison.Ordinal), "Explicit connection export remains portable JSON");
 const string mRemotePassword = "NEVER_IMPORT_THIS_PASSWORD";
 var mRemoteXml = Path.Combine(testDir, "mremote.xml");
@@ -3325,10 +3365,12 @@ var unsafeMRemoteXml = Path.Combine(testDir, "mremote-unsafe.xml");
 File.WriteAllText(unsafeMRemoteXml, "<!DOCTYPE x [<!ENTITY e SYSTEM 'file:///C:/Windows/win.ini'>]><Connections>&e;</Connections>");
 try { MRemoteNgXmlCodec.Import(unsafeMRemoteXml); throw new Exception("XML external entities were allowed"); } catch (System.Xml.XmlException) { }
 var folderImport = new WorkspaceViewModel(Path.Combine(testDir, "folder-import.json"));
+EnsureSampleConnectionsForTest(folderImport);
+int folderImportBaselineCount = FlattenNodes(folderImport.AllRoots).Count(node => !node.IsFolder);
 folderImport.AddLocal("Import destination", "Folder", "");
 var importDestination = folderImport.FilteredRoots.Single(n => n.Name == "Import destination");
 folderImport.Import(export, importDestination.Id);
-Check(importDestination.Children.Count == 3 && folderImport.ConnectionCount == "17 connections", "Folder import preserves imported hierarchy inside the selected folder");
+Check(importDestination.Children.Count == 3 && folderImport.ConnectionCount == $"{folderImportBaselineCount + sourceExportCount} connections", "Folder import preserves imported hierarchy inside the selected folder");
 imported.Search = "Application Server 01";
 var importedGateway = imported.FilteredRoots.SelectMany(root => root.Children).SelectMany(folder => folder.Children).Single(node => node.Port == 2022);
 var importedEffective = imported.GetEffectiveSettings(importedGateway.Id)!;
@@ -3470,6 +3512,7 @@ Check(malformedProtected.StorageWritable && !File.Exists(malformedProtectedPath)
 var backupWorkspace = Path.Combine(testDir, "backup-workspace");
 var backupConnectionsPath = Path.Combine(backupWorkspace, "connections.json");
 var backupWorkspaceVm = new WorkspaceViewModel(backupConnectionsPath);
+EnsureSampleConnectionsForTest(backupWorkspaceVm);
 Check(backupWorkspaceVm.WorkspacePath == backupWorkspace, "The active local workspace path is exposed for status-bar diagnostics");
 var backedConnection = backupWorkspaceVm.AllRoots.First().Children.First().Children.First();
 var backupNodeOriginalHost = backedConnection.Host;
@@ -3592,6 +3635,7 @@ Check(inflatedBackupRejected && largestStagedInflatedWrite is > 0 and <= maxWork
 var interruptedRestoreWorkspace = Path.Combine(testDir, "interrupted-restore-workspace");
 var interruptedRestoreStore = Path.Combine(interruptedRestoreWorkspace, "connections.json");
 var interruptedRestoreVm = new WorkspaceViewModel(interruptedRestoreStore);
+EnsureSampleConnectionsForTest(interruptedRestoreVm);
 var interruptedRestoreNode = interruptedRestoreVm.AllRoots.First().Children.First().Children.First();
 var interruptedRestoreOriginalHost = interruptedRestoreNode.Host;
 new LocalConnectionRepository(interruptedRestoreStore).SaveRecentIds([interruptedRestoreNode.Id]);
@@ -3691,6 +3735,7 @@ Check(incompleteRollbackWasRetained &&
 var sidecarRaceWorkspace = Path.Combine(testDir, "restore-sidecar-race");
 var sidecarRaceStore = Path.Combine(sidecarRaceWorkspace, "connections.json");
 var sidecarRaceVm = new WorkspaceViewModel(sidecarRaceStore);
+EnsureSampleConnectionsForTest(sidecarRaceVm);
 var sidecarRaceNode = sidecarRaceVm.AllRoots.First().Children.First().Children.First();
 sidecarRaceVm.Selected = sidecarRaceNode;
 var sidecarRaceRepository = new LocalConnectionRepository(sidecarRaceStore);
@@ -3754,6 +3799,7 @@ sessionRegistry.Add(sessionFromA); sessionRegistry.Add(sessionFromB);
 Check(sessionRegistry.FindForConnection(sharedRecordId, "server-a|shared-db") == sessionFromA && sessionRegistry.FindForConnection(sharedRecordId, "server-b|shared-db") == sessionFromB,
     "Session lookup qualifies a repeated SQL record ID by its originating workspace");
 var sqlRefreshState = new WorkspaceViewModel(sqlRefreshStatePath);
+EnsureSampleConnectionsForTest(sqlRefreshState);
 sqlRefreshState.ShowSqlWorkspace(sqlRefreshState.AllRoots.ToArray(), "Offline refresh check", writable: false, workspaceIdentity: "server-a|Offline refresh check");
 sqlRefreshState.ShowFavorites();
 var sqlStateFolder = sqlRefreshState.AllRoots.First().Children.First();
@@ -3773,11 +3819,14 @@ var largeImportPath = Path.Combine(testDir, "large-import.json");
 var largeFolder = new ConnectionNode { Name = "Fleet", Protocol = "Folder", Children = new(Enumerable.Range(0, 5000).Select(i => new ConnectionNode { Name = $"Node {i:D5}", Protocol = "SSH", Host = $"host-{i:D5}.example.test" })) };
 File.WriteAllText(largeImportPath, System.Text.Json.JsonSerializer.Serialize(new[] { largeFolder }));
 var largeVm = new WorkspaceViewModel(largeStorePath);
+EnsureSampleConnectionsForTest(largeVm);
+int largeWorkspaceBaselineCount = FlattenNodes(largeVm.AllRoots).Count(node => !node.IsFolder);
 largeVm.Import(largeImportPath);
-Check(largeVm.ConnectionCount == "5008 connections", "Five thousand imported hosts are counted without losing existing items");
+string expectedLargeConnectionCount = $"{largeWorkspaceBaselineCount + 5000} connections";
+Check(largeVm.ConnectionCount == expectedLargeConnectionCount, "Five thousand imported hosts are counted without losing existing items");
 largeVm.Search = "Node 04999";
 Check(largeVm.FilteredRoots.Single().Children.Single().Name == "Node 04999", "Large tree search retains only the matching path");
-Check(new WorkspaceViewModel(largeStorePath).ConnectionCount == "5008 connections", "Large tree survives a workspace restart");
+Check(new WorkspaceViewModel(largeStorePath).ConnectionCount == expectedLargeConnectionCount, "Large tree survives a workspace restart");
 var publicationRequests = new LatestRequestGate();
 var publicationWorkspaces = new WorkspaceGenerationGate();
 string? activePublicationIdentity = "sql-a|connections";
@@ -3997,6 +4046,12 @@ sealed class FakeSqlWorkspaceMutationWriter : ISqlWorkspaceMutationWriter
     {
         await CompleteWriteAsync(cancellationToken);
         return true;
+    }
+    public async Task<SqlConnectionImportResult> ImportConnectionsAsync(IReadOnlyList<SqlConnectionImportItem> items,
+        ConnectionNode? destination, CancellationToken cancellationToken)
+    {
+        await CompleteWriteAsync(cancellationToken);
+        return new SqlConnectionImportResult(items.Count, 0, 0);
     }
     public async Task<Guid> DeleteSubtreeAsync(ConnectionNode selected, string actor, CancellationToken cancellationToken)
     {

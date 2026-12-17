@@ -270,6 +270,79 @@ catch (InvalidOperationException ex) when (ex.Message.Contains("Initialization i
 if (!await manager.IsReadyAsync(profile)) throw new InvalidOperationException("The non-empty initialization rejection changed the isolated schema.");
 var writer = new SqlConnectionWriter(profile);
 var reader = new SqlConnectionReader();
+var importOrdinalProbe = new ConnectionNode
+{
+    Name = $"WayPoint SQL import ordinal probe {Guid.NewGuid():N}",
+    Protocol = "RDP",
+    Host = "127.0.0.1",
+    Port = 3389,
+    RdpOptions = new RdpConnectionOptions()
+};
+string importFolderName = $"WayPoint SQL import folder probe {Guid.NewGuid():N}";
+var importOrdinalItem = new SqlConnectionImportItem(importOrdinalProbe, [importFolderName], null);
+var importSiblingProbe = new ConnectionNode
+{
+    Name = $"WayPoint SQL import sibling probe {Guid.NewGuid():N}",
+    Protocol = "RDP",
+    Host = "127.0.0.2",
+    Port = 3389,
+    RdpOptions = new RdpConnectionOptions()
+};
+string rollbackFolderName = $"WayPoint SQL import rollback probe {Guid.NewGuid():N}";
+Guid rollbackConnectionId = Guid.NewGuid();
+var rollbackProbeOne = new ConnectionNode
+{
+    Id = rollbackConnectionId,
+    Name = $"WayPoint SQL rollback one {Guid.NewGuid():N}",
+    Protocol = "RDP",
+    Host = "127.0.0.3",
+    Port = 3389,
+    RdpOptions = new RdpConnectionOptions()
+};
+var rollbackProbeTwo = new ConnectionNode
+{
+    Id = rollbackConnectionId,
+    Name = $"WayPoint SQL rollback two {Guid.NewGuid():N}",
+    Protocol = "RDP",
+    Host = "127.0.0.4",
+    Port = 3389,
+    RdpOptions = new RdpConnectionOptions()
+};
+try
+{
+    var firstImport = await writer.ImportConnectionsAsync([importOrdinalItem], null);
+    Require(firstImport.ImportedCount == 1 && firstImport.SkippedDuplicateCount == 0 && firstImport.CreatedFolderCount == 1,
+        "A hosted SQL import inserts a new uniquely named connection.");
+    var reusedFolderImport = await writer.ImportConnectionsAsync(
+        [new SqlConnectionImportItem(importSiblingProbe, [importFolderName], null)], null);
+    Require(reusedFolderImport.ImportedCount == 1 && reusedFolderImport.CreatedFolderCount == 0,
+        "A hosted SQL import reuses one existing same-name destination folder.");
+    var repeatedImport = await writer.ImportConnectionsAsync([importOrdinalItem], null);
+    Require(repeatedImport.ImportedCount == 0 && repeatedImport.SkippedDuplicateCount == 1,
+        "A repeated hosted SQL import skips a matching name without changing the existing connection.");
+
+    bool rolledBack = false;
+    try
+    {
+        await writer.ImportConnectionsAsync(
+        [
+            new SqlConnectionImportItem(rollbackProbeOne, [rollbackFolderName], null),
+            new SqlConnectionImportItem(rollbackProbeTwo, [rollbackFolderName], null)
+        ], null);
+    }
+    catch (DBConcurrencyException) { rolledBack = true; }
+    var afterRollback = await reader.LoadAsync(profile);
+    Require(rolledBack && !Flatten(afterRollback.Roots).Any(node => node.Id == rollbackConnectionId || node.Name == rollbackFolderName),
+        "A failed hosted SQL import rolls back its earlier connection and newly created folder.");
+}
+finally
+{
+    var importCleanupSnapshot = await reader.LoadAsync(profile);
+    foreach (string folderName in new[] { importFolderName, rollbackFolderName })
+        if (Flatten(importCleanupSnapshot.Roots).FirstOrDefault(node => node.IsFolder && node.Name == folderName) is { } importedFolder)
+            await writer.DeleteSubtreeAsync(importedFolder, "WayPoint SQL import integration cleanup");
+}
+Console.WriteLine("Hosted SQL import insert, duplicate, folder reuse, rollback, and out-of-order reader checks passed.");
 var ambiguousCommitProbe = new ConnectionNode
 {
     Name = $"WayPoint ambiguous commit probe {Guid.NewGuid():N}",

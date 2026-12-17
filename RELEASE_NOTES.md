@@ -1,10 +1,11 @@
-# WayPoint Connection Manager 0.1.44
+# WayPoint Connection Manager 0.1.45
 
 ## What's new
 
-- **Hosted connection import:** Import flat JSON connection lists into a prepared SQL workspace. WayPoint resolves optional saved templates, applies supplied name, hostname, username, port and password values, and creates or reuses the requested folder path. Missing folder paths go to the workspace root or the folder selected with **Import connections here**.
-- **Duplicate protection:** Existing and repeated imports are compared by connection name, protocol, host, port and username (plus domain for RDP). Matching records are left untouched and the completion message reports how many connections were skipped because they already exist. Folder creation and connection inserts run in one SQL transaction; a failed batch rolls back as a unit.
-- **Updated templating:** Creating a connection from a template now includes an optional password field. Local passwords go to Windows Credential Manager; SQL passwords are encrypted for the mRemoteNG connection-list key before they are written. SQL template-created connections use the same guarded SQL writer as other connection changes.
+- **Compact ribbon:** File, View, Tools and Help now sit behind an accent-colored hamburger menu that expands inline. Quick Connect and the primary actions share a reduced-height command ribbon. Ribbon icons, labels and window controls use centered geometry, and the connection tree has one control that switches between Expand and Collapse.
+- **Hosted import access:** Import connections is available from the navigation menu and from a folder's right-click menu in a writable SQL workspace. New folders created from a folder context menu are nested under that folder. A read-only or unprepared SQL workspace explains why import is unavailable.
+- **SQL import fix:** Fixed the SQL duplicate scan that could fail with a `SequentialAccess` column-order exception. Added an isolated integration regression for a successful import followed by a duplicate skip.
+- **Template-aware imports retained:** Hosted JSON imports continue to resolve saved templates, apply supplied name, hostname, username, port and password values, create or reuse folder paths, and count matching connections that are skipped. Folder creation and connection inserts remain in one SQL transaction; failed batches roll back as a unit.
 
 Import files can contain passwords in plain text. Keep them in a protected location, do not commit them, and remove them after import. Imported SQL passwords are encrypted before storage.
 

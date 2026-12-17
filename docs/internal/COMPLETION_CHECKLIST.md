@@ -1,6 +1,17 @@
 # WayPoint completion checklist
 
-## Current source 0.1.35
+## Current source 0.1.45
+
+- [x] Add the compact hamburger navigation and reduced-height command ribbon, center ribbon labels and icons, and use one connection-tree expand/collapse control.
+- [x] Keep connection import available from the navigation menu and folder context menu in writable SQL workspaces; give read-only/unprepared workspaces a clear disabled-state reason.
+- [x] Fix SQL import's out-of-order duplicate-scan reads by using buffered column access. The approved isolated SQL integration run verified insert, duplicate skip count, folder reuse, transaction rollback, and cleanup.
+- [x] Update the smoke suite to use explicit fixtures for behaviors that formerly relied on demo data. Full smoke suite passed.
+- [x] Restore locked dependencies and build the Release solution with zero warnings or errors. The workspace smoke suite and SQL integration suite passed; SQL checks were limited to the approved `WayPointMRemoteTestDb`.
+- [ ] Manually inspect ribbon resize, menu animation, caption alignment, and light/dark behavior on Windows at narrow and wide window sizes.
+- [ ] Continue the hosted SQL CI, Azure multi-user, live endpoint/display, code-signing, and installer install/uninstall validation gates.
+- Distribution assets for the 0.1.45 GitHub release: `WayPoint-0.1.45-source.zip`, `WayPoint-0.1.45-win-x64-portable.zip`, `WayPoint-0.1.45-win-x64-Setup.exe`, `com.waypoint.connectionmanager-0.1.45-full.nupkg`, and Velopack metadata with SHA-256 sidecars. Installer remains unsigned; interactive installation/uninstallation is unverified.
+
+## Historical source 0.1.35
 
 - [x] Fix the SQL folder/connection move refresh error and preserve selection during WPF selection notifications.
 - [x] Add natural alphanumeric sorting for local and SQL sibling groups, using the existing transactional SQL move procedure and rowversion checks.
@@ -203,5 +214,5 @@ SHA-256: `39EDC52CF67D3EED1C2F02C3DD771FEB65DDD33150161ED95C60E154728B349B`
 - [x] Template creation now accepts an optional password, stores local credentials in Windows Credential Manager, and sends SQL credentials through the mRemoteNG-compatible encrypted writer. Passwords remain excluded from templates, logs, and summaries.
 - [x] Added JSON format, folder, duplicate, and credential guidance to the user guide; updated release and installation documentation.
 - [x] Locked dependency restore and Release application build completed with zero warnings and errors. The Windows RDP interop wrappers were generated from the installed Windows control.
-- [ ] New batch import behavior has not been exercised against an isolated SQL Server in this release task. Verify a representative import, repeat-import skip counts, folder reuse, and forced rollback on an approved isolated database before production rollout. Production databases are not accessed here.
+- [x] The initial .1.44 package lacked isolated batch-import evidence. The .1.45 approved LocalDB run now verifies a representative insert, repeated-name skip count, folder reuse, forced rollback, and import cleanup. This does not authorize production testing.
 - Distribution assets: WayPoint-0.1.44-source.zip, WayPoint-0.1.44-win-x64-portable.zip, WayPoint-0.1.44-win-x64-Setup.exe, update package/feed and SHA-256 sidecars. Installer remains unsigned.

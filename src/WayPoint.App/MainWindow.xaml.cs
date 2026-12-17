@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using RemoteViewing.WPF;
 using Microsoft.Win32;
 using Microsoft.Data.SqlClient;
@@ -39,6 +40,8 @@ public partial class MainWindow : Window
     private TreeDropPlacement activeDropPlacement;
     private double lastTreeWidth = 300;
     private bool isFullscreen;
+    private bool navigationMenuExpanded;
+    private int navigationMenuAnimationGeneration;
     private bool suppressShutdownPersistence;
     private bool shutdownConfirmed;
     private bool sqlRefreshFailed;
@@ -174,8 +177,11 @@ public partial class MainWindow : Window
         ApplyMenuIcons();
         WindowCloseButton.PreviewMouseLeftButtonDown += (_, e) => { e.Handled = true; Close(); };
         ConnectionTree.PreviewMouseDown += Tree_PreviewMouseDown;
+        ConnectionTree.AddHandler(TreeViewItem.ExpandedEvent, new RoutedEventHandler(TreeExpansionChanged));
+        ConnectionTree.AddHandler(TreeViewItem.CollapsedEvent, new RoutedEventHandler(TreeExpansionChanged));
         SessionTabs.PreviewMouseDown += SessionTabs_PreviewMouseDown;
         DataContext = viewModel;
+        UpdateTreeExpandCollapseButton();
         ApplySqlWorkspaceUi();
         viewModel.ConnectionRequested += ConnectionRequested;
         var settingsResult = settingsStore.Load(settings);
@@ -199,6 +205,7 @@ public partial class MainWindow : Window
         }
         Width = Math.Clamp(settings.Width, MinWidth, 2400); Height = Math.Clamp(settings.Height, MinHeight, 1600);
         if (settings.StartMaximized) WindowState = WindowState.Maximized;
+        UpdateWindowCaptionGlyphs();
         lastTreeWidth = Math.Clamp(settings.TreeWidth, 180, 600);
         ApplyLayoutOptions();
         ApplyTheme();
@@ -285,6 +292,17 @@ public partial class MainWindow : Window
     }
     private void WindowMinimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void WindowMaximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Window_StateChanged(object? sender, EventArgs e) => UpdateWindowCaptionGlyphs();
+    private void UpdateWindowCaptionGlyphs()
+    {
+        if (WindowMaximizeGlyph is null || WindowMaximizeButton is null) return;
+        bool maximized = WindowState == WindowState.Maximized;
+        WindowMaximizeGlyph.Data = Geometry.Parse(maximized
+            ? "M4,2 L12,2 L12,10 M2,4 L10,4 L10,12 L2,12 Z"
+            : "M2,2 L12,2 L12,12 L2,12 Z");
+        WindowMaximizeButton.ToolTip = maximized ? "Restore window" : "Maximize window";
+        AutomationProperties.SetName(WindowMaximizeButton, maximized ? "Restore window" : "Maximize window");
+    }
     private void WindowClose_Click(object sender, RoutedEventArgs e) => Close();
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
@@ -479,6 +497,9 @@ public partial class MainWindow : Window
         foreach (var element in new FrameworkElement[] { NewConnectionFromTemplateMenuItem, ImportConnectionsMenuItem })
             element.IsEnabled = canEditLocal || canEditSql;
         UndoDeleteMenuItem.IsEnabled = canEditLocal || canEditSql;
+        ImportConnectionsMenuItem.ToolTip = local
+            ? canEditLocal ? "Import connections from a WayPoint JSON or readable mRemoteNG XML file." : viewModel.StorageWarning
+            : canEditSql ? "Import connections into the connected SQL workspace." : "Import is available after connecting to a writable, WayPoint-prepared SQL database.";
         SwitchWorkspaceMenuItem.IsEnabled = true;
         SwitchWorkspaceMenuItem.Header = local ? "Switch workspace…" : "Return to local workspace…";
         SetDatabaseStatus(local ? "" : "SQL DB Connected", !local);
@@ -588,6 +609,14 @@ public partial class MainWindow : Window
             return item;
         }
         void Separate() => menu.Items.Add(new Separator());
+        void AddFolderExpansionToggle(Guid folderId)
+        {
+            var folder = viewModel.FindById(folderId);
+            if (folder is null) return;
+            bool anyExpanded = EnumerateFolders([folder]).Any(node => node.IsExpanded);
+            Add(anyExpanded ? "Collapse folder tree" : "Expand folder tree",
+                (_, _) => SetFolderExpanded(folderId, !anyExpanded));
+        }
         var selected = viewModel.Selected;
         if (viewModel.IsSqlWorkspace)
         {
@@ -617,8 +646,14 @@ public partial class MainWindow : Window
             }
             else if (selected is { IsFolder: true })
             {
-                Add("Expand all", (_, _) => viewModel.SetExpandedRecursively(selected.Id, true));
-                Add("Collapse all", (_, _) => viewModel.SetExpandedRecursively(selected.Id, false));
+                Add("New subfolder here…", (_, _) => NewFolderUnder(selected.Id)).IsEnabled = viewModel.IsSqlWorkspaceWritable;
+                Add("Import connections here…", (_, _) => ImportConnections(selected.Id)).IsEnabled = viewModel.IsSqlWorkspaceWritable;
+                AddFolderExpansionToggle(selected.Id);
+            }
+            else if (selected is null)
+            {
+                Add("New folder…", NewFolder_Click).IsEnabled = viewModel.IsSqlWorkspaceWritable;
+                Add("Import connections…", Import_Click).IsEnabled = viewModel.IsSqlWorkspaceWritable;
             }
             return;
         }
@@ -650,7 +685,7 @@ public partial class MainWindow : Window
         else if (selected is { IsFolder: true })
         {
             Add("New connection…", NewConnection_Click);
-            Add("New folder…", NewFolder_Click);
+            Add("New subfolder here…", (_, _) => NewFolderUnder(selected.Id));
             Add("Duplicate folder", ContextDuplicate_Click, "Ctrl+D");
             var templatesMenu = CreateContextMenuAction("Use template", (_, _) => { });
             templatesMenu.Items.Add(new MenuItem { Header = "Loading…", IsEnabled = false });
@@ -660,8 +695,7 @@ public partial class MainWindow : Window
             Separate();
             Add("Rename and defaults…", Edit_Click, "F2");
             Add("Move folder…", Move_Click);
-            Add("Expand all", (_, _) => viewModel.SetExpandedRecursively(selected.Id, true));
-            Add("Collapse all", (_, _) => viewModel.SetExpandedRecursively(selected.Id, false));
+            AddFolderExpansionToggle(selected.Id);
             Add("Properties…", ConnectionProperties_Click, "Alt+Enter");
             Add("Delete", Delete_Click, "Delete");
         }
@@ -1334,9 +1368,6 @@ public partial class MainWindow : Window
     {
         if (sender is not Button button) return;
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        menu.Items.Add(CreateContextMenuAction("Expand all folders", (_, _) => SetAllFoldersExpanded(true)));
-        menu.Items.Add(CreateContextMenuAction("Collapse all folders", (_, _) => SetAllFoldersExpanded(false)));
-        menu.Items.Add(new Separator());
         var sortConnections = CreateContextMenuAction("Sort connections alphanumerically", SortConnectionsAlphanumerically_Click);
         sortConnections.IsEnabled = viewModel.IsSqlWorkspace ? viewModel.IsSqlWorkspaceWritable : viewModel.StorageWritable;
         menu.Items.Add(sortConnections);
@@ -1394,6 +1425,49 @@ public partial class MainWindow : Window
     {
         foreach (var root in viewModel.AllRoots.Where(node => node.IsFolder).ToArray())
             viewModel.SetExpandedRecursively(root.Id, expanded);
+        UpdateTreeExpandCollapseButton();
+    }
+    private void NavigationMenuToggle_Click(object sender, RoutedEventArgs e)
+    {
+        navigationMenuExpanded = !navigationMenuExpanded;
+        AppMenuBar.IsEnabled = navigationMenuExpanded;
+        string label = navigationMenuExpanded ? "Hide navigation menu" : "Show navigation menu";
+        NavigationMenuToggleButton.ToolTip = label;
+        AutomationProperties.SetName(NavigationMenuToggleButton, label);
+
+        int generation = ++navigationMenuAnimationGeneration;
+        double from = AppMenuReveal.ActualWidth;
+        double to = navigationMenuExpanded ? AppMenuBar.Width : 0;
+        AppMenuReveal.BeginAnimation(FrameworkElement.WidthProperty, null);
+        AppMenuReveal.Width = from;
+        var animation = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(170))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        animation.Completed += (_, _) =>
+        {
+            if (generation != navigationMenuAnimationGeneration) return;
+            AppMenuReveal.BeginAnimation(FrameworkElement.WidthProperty, null);
+            AppMenuReveal.Width = to;
+        };
+        AppMenuReveal.BeginAnimation(FrameworkElement.WidthProperty, animation, HandoffBehavior.SnapshotAndReplace);
+    }
+    private void TreeExpandCollapse_Click(object sender, RoutedEventArgs e) => SetAllFoldersExpanded(!EnumerateFolders(viewModel.AllRoots).Any(node => node.IsExpanded));
+    private void TreeExpansionChanged(object sender, RoutedEventArgs e) => UpdateTreeExpandCollapseButton();
+    private void SetFolderExpanded(Guid folderId, bool expanded)
+    {
+        viewModel.SetExpandedRecursively(folderId, expanded);
+        UpdateTreeExpandCollapseButton();
+    }
+    private void UpdateTreeExpandCollapseButton()
+    {
+        if (TreeExpandCollapseButton is null) return;
+        bool anyExpanded = EnumerateFolders(viewModel.AllRoots).Any(node => node.IsExpanded);
+        string action = anyExpanded ? "Collapse" : "Expand";
+        TreeExpandCollapseButton.Content = action;
+        TreeExpandCollapseButton.ToolTip = $"{action} all folders";
+        AutomationProperties.SetName(TreeExpandCollapseButton, $"{action} all folders");
     }
     private void FavoritesMenu_Click(object sender, RoutedEventArgs e) => ShowConnectionListMenu(sender, viewModel.Favorites.OrderBy(n => n.Name).ToArray(), "No favorites yet");
     private void RecentMenu_Click(object sender, RoutedEventArgs e) => ShowConnectionListMenu(sender, viewModel.RecentlyUsed.ToArray(), "No recent connections");
@@ -1456,7 +1530,7 @@ public partial class MainWindow : Window
                 WindowState = WindowState.Maximized;
             }
             else WindowState = preFullscreenState;
-            TitleBarRow.Height = new GridLength(48); MenuRow.Height = new GridLength(30);
+            TitleBarRow.Height = new GridLength(48); MenuRow.Height = GridLength.Auto;
             if (chrome is not null) chrome.CaptionHeight = 48;
             ApplyLayoutOptions();
         }
@@ -1471,7 +1545,7 @@ public partial class MainWindow : Window
     {
         TreeColumn.Width = settings.ShowConnectionsPanel ? new GridLength(lastTreeWidth) : new GridLength(0);
         TreeSplitterColumn.Width = settings.ShowConnectionsPanel ? new GridLength(5) : new GridLength(0);
-        ToolbarRow.Height = settings.ShowToolbar ? GridLength.Auto : new GridLength(0);
+        CommandActions.Visibility = settings.ShowToolbar ? Visibility.Visible : Visibility.Collapsed;
         StatusBarRow.Height = settings.ShowStatusBar && !isFullscreen ? new GridLength(30) : new GridLength(0);
         ShowToolbarMenuItem.IsChecked = settings.ShowToolbar;
         ShowStatusBarMenuItem.IsChecked = settings.ShowStatusBar;

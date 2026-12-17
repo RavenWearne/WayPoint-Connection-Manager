@@ -2,7 +2,7 @@
 
 ## Goal
 
-Finish the current application source and publish versioned source, portable and installer packages, without connecting to production, running live user sessions, or testing against live remote endpoints. Version 0.1.44 is the current public release; hosted, Azure and Windows environment checks remain owner-side validation items.
+Finish the current application source and publish versioned source, portable and installer packages, without connecting to production, running live user sessions, or testing against live remote endpoints. Version 0.1.45 is the current source version; hosted, Azure and Windows environment checks remain owner-side validation items.
 
 ## 1. Establish one accurate project status
 
@@ -28,13 +28,13 @@ Finish the current application source and publish versioned source, portable and
 - Run the smoke suite and Release solution build, then record actual results. Do not state that external SQL users, production compatibility, or remote endpoint behavior passed without corresponding evidence.
 - Run the dependency vulnerability check; include third-party package notices; and establish the provenance/license of the RDP interop assembly.
 
-## 4. Make the pilot package reproducible
+## 4. Publish reproducible release assets
 
-- [x] Historical verification: a 0.1.34 owner-validation ZIP was checked against its then-current source for the allowlist, sanitized documentation, executable version and checksum. It is not evidence for the 0.1.35 packages.
-- [ ] Re-run the portable package and verifier against the current source after source fixes are complete; confirm the allowlist, sanitized documentation, third-party license files, executable version, ZIP version and checksum.
-- [ ] Create and verify the current reviewable pilot ZIP, and record its checksum and release notes. Do not substitute a retained owner-validation ZIP or historical release artifact.
-- [x] Capture the 0.1.35 source and package verification record in the public release commit; external environment validation remains open.
-- Keep installer generation paused. Do not claim install/uninstall or signed-installer readiness.
+- [x] Build the self-contained Windows x64 application and per-user installer for 0.1.45 from the release source.
+- [x] Build the portable ZIP and run the package verifier. It checked six package entries, the locked SNI license, published-file hashes, checksum, documentation and executable version 0.1.45.0.
+- [x] Record the matching source, installer, portable ZIP, Velopack update package/feed and SHA-256 sidecars in the public 0.1.45 GitHub release.
+- [ ] Installer remains unsigned; interactive install/uninstall, hosted Windows SQL CI, Azure multi-user behavior and live endpoint/display behavior require separate owner-side validation.
+- [ ] Resolve and document the external distribution terms for Microsoft.Data.SqlClient.SNI.runtime and the distributed RemoteViewing.WPF binary before treating the packages as cleared for broad redistribution.
 
 ## Explicit external gates after this goal
 

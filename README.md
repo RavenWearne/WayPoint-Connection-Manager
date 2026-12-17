@@ -4,7 +4,7 @@ Manage remote connections in one Windows desktop application. Organize servers i
 
 ## Download
 
-Get [WayPoint Connection Manager 0.1.44](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.44).
+Get [WayPoint Connection Manager 0.1.45](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.1.45).
 
 | Package | Getting started |
 | --- | --- |
@@ -24,7 +24,8 @@ Windows packages include the .NET runtime. SHA-256 sidecars accompany the downlo
 - RDP gateway, redirection, clipboard, resizing and **Connect across all monitors**.
 - Export an RDP profile and login details together in a ZIP from an RDP connection's context menu.
 - Templates, inherited folder defaults, light/dark/system themes, encrypted local storage and backup/recovery.
-- Import hosted connection JSON into a prepared SQL workspace, including template values and folder paths. Existing matches are skipped and counted.
+- Compact command ribbon with an expanding navigation menu, centered icon and label layout, and a single expand/collapse tree control.
+- Import hosted connection JSON into a writable SQL workspace from the navigation menu or a folder context menu, including template values and folder paths. Existing matches are skipped and counted.
 - GitHub update checks for installed and portable builds; installed builds stage updates and restart when requested.
 - Optional saved credentials through Windows Credential Manager.
 

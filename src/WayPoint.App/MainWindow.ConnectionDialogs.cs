@@ -300,6 +300,7 @@ public partial class MainWindow
     }
     private void NewConnection_Click(object sender, RoutedEventArgs e) { if (RequireWritableLocalWorkspace()) ShowCreateDialog(false); }
     private void NewFolder_Click(object sender, RoutedEventArgs e) { if (RequireWritableLocalWorkspace()) ShowCreateDialog(true); }
+    private void NewFolderUnder(Guid folderId) { if (RequireWritableLocalWorkspace()) ShowCreateDialog(true, folderId); }
     private void QuickConnect_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Window { Title = "Quick Connect", Owner = this, Width = 520, Height = 650, MinWidth = 480, MinHeight = 500, ResizeMode = ResizeMode.CanResize, WindowStartupLocation = WindowStartupLocation.CenterOwner };
@@ -400,7 +401,7 @@ public partial class MainWindow
         dialog.Loaded += (_, _) => host.Focus();
         ApplyDialogFrame(dialog); dialog.ShowDialog();
     }
-    private void ShowCreateDialog(bool folder)
+    private void ShowCreateDialog(bool folder, Guid? destinationFolderOverride = null)
     {
         var dialog = new Window { Title = folder ? "New folder" : "New connection", Owner = this, Width = folder ? 520 : 580, Height = folder ? 390 : 680, MinWidth = folder ? 480 : 540, MinHeight = folder ? 360 : 600, ResizeMode = folder ? ResizeMode.NoResize : ResizeMode.CanResize, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var dialogCancellation = new CancellationTokenSource();
@@ -415,9 +416,9 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock { Text = folder ? "New folder" : "New connection", FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
         panel.Children.Add(new TextBlock { Text = "Name", Margin = new Thickness(0, 0, 0, 5) });
         var name = new TextBox(); System.Windows.Automation.AutomationProperties.SetName(name, "Name"); panel.Children.Add(name);
-        var defaultDestinationId = viewModel.Selected is { } selected
+        Guid? defaultDestinationId = destinationFolderOverride ?? (viewModel.Selected is { } selected
             ? selected.IsFolder ? selected.Id : viewModel.GetParentFolderId(selected.Id)
-            : null;
+            : null);
         var destinations = new List<FolderCreateDestination> { new(null, "Top level") };
         destinations.AddRange(EnumerateFolders(viewModel.AllRoots)
             .Select(item => new FolderCreateDestination(item.Id, viewModel.GetFolderDisplayPath(item.Id))));

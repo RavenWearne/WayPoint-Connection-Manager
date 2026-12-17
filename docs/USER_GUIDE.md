@@ -25,7 +25,7 @@ WayPoint supports a shared database workspace. Prepared clients check for connec
 
 ### Import hosted connections
 
-In a writable SQL workspace, choose **File > Import connections** or right-click a folder and choose **Import connections here**. Select a flat JSON array whose records can include these fields:
+In a writable SQL workspace, open the hamburger navigation menu and choose **File > Import connections**, or right-click a folder and choose **Import connections here**. Import is available when the connected database is prepared for WayPoint writes. If the database is read-only or unprepared, the menu explains what needs to be done first. Select a flat JSON array whose records can include these fields:
 
 ```json
 [

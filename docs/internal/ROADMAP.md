@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.1.44 is the current source version. It adds transactional hosted-connection JSON import to a prepared SQL workspace, exact duplicate skipping with a reported count, and password-aware SQL template creation. The Release app builds with zero warnings and errors. Azure, hosted CI, isolated import behavior, and Windows endpoint/display checks remain owner-side validation items.
+WayPoint 0.1.45 is the current source version. It adds the compact hamburger command ribbon, centered ribbon and window-control geometry, a unified connection-tree expand/collapse control, clearer SQL import entry points, and a fix for SQL import's out-of-order column reads. Hosted JSON imports remain transactional, template-aware, folder-aware and duplicate-counted. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
 
 ## Implemented
 
