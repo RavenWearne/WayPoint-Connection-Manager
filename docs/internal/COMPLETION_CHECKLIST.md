@@ -1,16 +1,17 @@
 # WayPoint completion checklist
 
-## Current source 0.2.1
+## Current source 0.2.2
 
 - [x] Allow password-bearing SQL imports to keep the workspace's authenticated connection-list key, including mRemoteNG's public default; encrypt through WayPoint's authenticated row-bound envelope and leave the root marker unchanged.
 - [x] Read WayPoint authenticated credential envelopes when the public default key is active, without deriving a credential key on legacy-only default-key refreshes.
 - [x] Preserve optional key rotation for live and archived credentials, including envelopes created under the default key.
 - [x] Explain in the import confirmation and user guide that the public default remains publicly known and is unchanged by import.
 - [x] After SQL import, clear search/filter state, expand imported folder paths, select the first imported connection and report imported/duplicate counts. Add smoke coverage for visibility and the confirmation summary.
-- [x] Locked restore and Release build (0 warnings/errors) passed. The full workspace smoke suite, including the 0.2.1 imported-tree visibility and count-summary regressions, passed. The approved isolated SQL integration suite passed on 0.2.0; a password-bearing import round-tripped under the test database's existing default key without rotation.
-- [x] Build the 0.2.1 portable ZIP and verify its six-entry allowlist, SNI license, published-file hashes, documentation and executable version 0.2.1.0. Generate the per-user installer, Velopack package/feed and SHA-256 sidecars; installer is unsigned.
-- [x] Create the 0.2.1 source archive and publish the stable GitHub release with prior release notes retained: https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.1
-- [ ] Manually verify password-bearing import from the portable app on the approved isolated test workspace; external Azure/multi-user and install/uninstall checks remain owner-side validation.
+- [x] Implement OpenSSH known_hosts first-use trust: display the SHA-256 fingerprint, save accepted public host keys to the current user's `.ssh/known_hosts`, automatically verify later connections, and reject changed or revoked keys. Keep explicit per-connection pins optional.
+- [x] Locked restore and Release solution build passed with zero warnings or errors. Workspace smoke tests cover OpenSSH plain/hashed known_hosts entries, nonstandard ports, accepted-key persistence, refused first-use trust, and changed/revoked key rejection. No SQL schema or integration changes were made.
+- [x] Build and verify the 0.2.2 portable ZIP: six-entry allowlist, exact locked SNI license, published-file hashes, documentation and executable version 0.2.2.0. Generate the unsigned per-user installer, Velopack feed/package and SHA-256 sidecars.
+- [ ] Create the 0.2.2 source archive and publish the stable GitHub release with prior notes retained.
+- [ ] Manually verify first-use SSH trust, known_hosts interoperability and changed-key rejection against an owner-approved SSH endpoint; Azure/multi-user and install/uninstall checks remain owner-side validation.
 
 ## Historical source 0.1.45
 

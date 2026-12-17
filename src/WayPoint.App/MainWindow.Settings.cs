@@ -657,7 +657,7 @@ public partial class MainWindow
 
         var securityPage = new StackPanel { Margin = new Thickness(12) };
         securityPage.Children.Add(MakeInfoCard("Protected local data", "Connection data and preferences are protected with Windows DPAPI for this Windows user. SQL and SSH passwords are never persisted in workspace files."));
-        securityPage.Children.Add(MakeInfoCard("Remote credentials", "Optional RDP and SSH credentials use Windows Credential Manager. SSH connections require a verified SHA-256 host key fingerprint."));
+        securityPage.Children.Add(MakeInfoCard("Remote credentials and SSH trust", "Optional RDP and SSH credentials use Windows Credential Manager. On first SSH use, WayPoint asks whether to trust the server key and saves accepted keys in this Windows user's OpenSSH known_hosts file. Changed or revoked host keys are blocked."));
         securityPage.Children.Add(MakeInfoCard("Database transport", "SQL connections use encrypted transport with certificate validation. Once prepared, WayPoint writes individual connection records with rowversion checks, transactions, audit and a recoverable archive."));
         pages["Security"] = securityPage;
 

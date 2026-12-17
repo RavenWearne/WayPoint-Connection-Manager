@@ -2,7 +2,7 @@
 
 ## Install or run
 
-Download version 0.2.1 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.1).
+Download version 0.2.2 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.2).
 
 For feature walkthroughs, see the [WayPoint User Guide](docs/USER_GUIDE.md) or open **Help > Documentation** in the application.
 
@@ -40,7 +40,7 @@ WayPoint remembers the connected database for its next launch. Windows authentic
 
 ## Credentials and backups
 
-Local workspace metadata uses current-user Windows DPAPI encryption. Saved RDP, SSH, VNC and SQL credentials are optional and use Windows Credential Manager. Manage them in **Settings > Credentials**. Verify SSH fingerprints through a trusted channel.
+Local workspace metadata uses current-user Windows DPAPI encryption. Saved RDP, SSH, VNC and SQL credentials are optional and use Windows Credential Manager. Manage them in **Settings > Credentials**. On first SSH use, WayPoint displays the server key fingerprint and asks whether to trust it. Accepting saves the key in `%USERPROFILE%\\.ssh\\known_hosts`; no fingerprint entry is required. You can compare the displayed fingerprint through a trusted channel as an extra security check.
 
 Use **Settings > Backup and Recovery** for encrypted local workspace backups. Restoring requires the same Windows account and computer. Back up SQL databases separately with SQL Server tooling. Never put passwords in notes or exported files.
 

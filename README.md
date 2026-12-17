@@ -4,7 +4,7 @@ Manage remote connections in one Windows desktop application. Organize servers i
 
 ## Download
 
-Get [WayPoint Connection Manager 0.2.1](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.1).
+Get [WayPoint Connection Manager 0.2.2](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.2).
 
 | Package | Getting started |
 | --- | --- |
@@ -57,4 +57,4 @@ Organize local connections without a SQL database. New local workspaces start em
 
 ## Compatibility
 
-RDP uses the Windows Remote Desktop control. Multi-monitor sessions run natively inside WayPoint and reuse the current session credentials. SSH requires a verified server fingerprint. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.
+RDP uses the Windows Remote Desktop control. Multi-monitor sessions run natively inside WayPoint and reuse the current session credentials. SSH uses OpenSSH-style first-use host verification and saves accepted host keys in the current Windows user's `~/.ssh/known_hosts` file. Classic VNC and Telnet traffic is unencrypted; use trusted networks or secure tunnels.

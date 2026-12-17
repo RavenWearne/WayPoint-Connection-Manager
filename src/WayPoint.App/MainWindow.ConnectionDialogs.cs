@@ -146,7 +146,7 @@ public partial class MainWindow
             return;
         }
         if (Path.GetExtension(dialog.FileName).Equals(".xml", StringComparison.OrdinalIgnoreCase) &&
-            WayPointMessageDialog.Show(this, "Import supported connection settings and folder inheritance from this mRemoteNG XML file? Passwords are ignored and SSH hosts must have a verified fingerprint added before connecting.", "Import mRemoteNG connections", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+            WayPointMessageDialog.Show(this, "Import supported connection settings and folder inheritance from this mRemoteNG XML file? Passwords are ignored. The first SSH connection will ask whether to trust the server key and save it in this Windows user's OpenSSH known_hosts file.", "Import mRemoteNG connections", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         try { viewModel.Import(dialog.FileName, destinationId); }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or System.Xml.XmlException or ArgumentException or UnauthorizedAccessException) { WayPointMessageDialog.Show(this, ex.Message, "Import failed"); }
     }
@@ -468,7 +468,7 @@ public partial class MainWindow
         rememberCredential.Checked += (_, _) => { credentialPasswordLabel.Visibility = Visibility.Visible; password.Visibility = Visibility.Visible; password.IsEnabled = true; password.Focus(); };
         rememberCredential.Unchecked += (_, _) => { password.IsEnabled = false; password.Visibility = Visibility.Collapsed; credentialPasswordLabel.Visibility = Visibility.Collapsed; password.Clear(); };
         var sshOptions = new SshConnectionOptions();
-        var sshPin = NameControl(new TextBox { ToolTip = "SHA-256 hex fingerprint, verified through a trusted channel" }, "Pinned SHA-256 SSH host fingerprint");
+        var sshPin = NameControl(new TextBox { ToolTip = "Optional SHA-256 hex pin. Leave blank for first-use trust saved in the Windows user's OpenSSH known_hosts file." }, "Optional explicit SSH host-key pin");
         var sshTimeout = NameControl(new TextBox { Text = sshOptions.ConnectionTimeoutSeconds.ToString() }, "SSH connection timeout in seconds");
         var sshKeepAlive = NameControl(new TextBox { Text = sshOptions.KeepAliveIntervalSeconds.ToString(), ToolTip = "0 disables keep-alive packets" }, "SSH keep-alive interval in seconds");
         var sshTerminalType = NameControl(new TextBox { Text = sshOptions.TerminalType }, "SSH terminal type");
@@ -476,7 +476,7 @@ public partial class MainWindow
         var sshRows = NameControl(new TextBox { Text = sshOptions.TerminalRows.ToString() }, "SSH terminal rows");
         var sshAdvancedPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
         sshAdvancedPanel.Children.Add(new TextBlock { Text = "SSH host verification", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 4) });
-        sshAdvancedPanel.Children.Add(new TextBlock { Text = "Pinned SHA-256 fingerprint (optional until you verify the host)", Margin = new Thickness(0, 4, 0, 2) }); sshAdvancedPanel.Children.Add(sshPin);
+        sshAdvancedPanel.Children.Add(new TextBlock { Text = "Optional explicit SHA-256 pin (leave blank for first-use trust)", Margin = new Thickness(0, 4, 0, 2) }); sshAdvancedPanel.Children.Add(sshPin);
         sshAdvancedPanel.Children.Add(new TextBlock { Text = "Connection timeout (seconds)", Margin = new Thickness(0, 8, 0, 2) }); sshAdvancedPanel.Children.Add(sshTimeout);
         sshAdvancedPanel.Children.Add(new TextBlock { Text = "Keep-alive interval (seconds; 0 disables)", Margin = new Thickness(0, 8, 0, 2) }); sshAdvancedPanel.Children.Add(sshKeepAlive);
         sshAdvancedPanel.Children.Add(new TextBlock { Text = "Terminal type", Margin = new Thickness(0, 8, 0, 2) }); sshAdvancedPanel.Children.Add(sshTerminalType);

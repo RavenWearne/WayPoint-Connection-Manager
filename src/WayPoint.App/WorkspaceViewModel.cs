@@ -833,7 +833,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         if (username is null || username.Trim().Length > 256) throw new ArgumentException("Username exceeds the supported length.");
         if (hostKeyFingerprint is null || hostKeyFingerprint.Trim().Length > 128 ||
             (hostKeyFingerprint.Length > 0 && (protocol != "SSH" || !SshHostKeyFingerprint.IsValid(hostKeyFingerprint))) ||
-            (sshOptions is not null && !sshOptions.IsValid()) || (rdpOptions is not null && !rdpOptions.IsValid())) throw new ArgumentException("Protocol settings or host-key fingerprint are invalid.");
+            (sshOptions is not null && !sshOptions.IsValid()) || (rdpOptions is not null && !rdpOptions.IsValid())) throw new ArgumentException("Protocol settings or optional SSH host-key pin are invalid.");
         var node = new ConnectionNode { Name = name.Trim(), Protocol = protocol, Host = host.Trim(), Port = port, Username = username.Trim(), HostKeyFingerprint = hostKeyFingerprint.Trim(), SshOptions = sshOptions ?? new SshConnectionOptions(), InheritSshOptions = protocol == "SSH", RdpOptions = rdpOptions ?? new RdpConnectionOptions(RedirectClipboard: defaultRedirectClipboard), InheritRdpOptions = rdpOptions is null };
         var parent = destinationFolderId.HasValue ? Find(roots, destinationFolderId.Value) : null;
         if (destinationFolderId.HasValue && parent is not { IsFolder: true }) throw new ArgumentException("The destination folder no longer exists.", nameof(destinationFolderId));

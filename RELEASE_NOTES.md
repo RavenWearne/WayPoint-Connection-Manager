@@ -1,6 +1,10 @@
-# WayPoint Connection Manager 0.2.1
+# WayPoint Connection Manager 0.2.2
 
 ## What's new
+
+- **OpenSSH-style first-use SSH trust:** WayPoint now shows the server's SHA-256 key fingerprint on first connection and offers to save the accepted public key in the current Windows user's `.ssh/known_hosts` file. Later connections verify it automatically; changed and revoked keys are blocked. No fingerprint needs to be pasted into connection properties.
+
+## Included from 0.2.1
 
 - **Visible SQL imports:** After a successful import, WayPoint clears the search, returns to the full connection tree, expands imported folder paths and selects the first imported connection. The completion message reports how many connections were imported and how many already existed and were skipped.
 

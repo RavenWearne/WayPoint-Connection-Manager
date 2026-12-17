@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.2.1 is the current source version. It makes imported SQL connections visible immediately by restoring the full tree view, expanding imported folder paths, selecting the first new connection, and reporting import/duplicate counts. It preserves 0.2.0's use of the workspace's already-authenticated connection-list key without forcing key rotation. A public mRemoteNG default key remains publicly known; key rotation stays available as an optional security hardening step. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
+WayPoint 0.2.2 is the current source version. SSH now uses OpenSSH-style first-use trust and the user's `.ssh/known_hosts` file, avoiding manual fingerprint entry while blocking changed or revoked keys. The app retains 0.2.1's immediate visibility and count report after SQL imports, and 0.2.0's use of the already-authenticated database key without forced rotation. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
 
 ## Implemented
 

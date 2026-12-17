@@ -4,7 +4,7 @@ using Renci.SshNet;
 
 namespace WayPoint.App;
 
-/// <summary>SSH transport with strict host-key pinning. Credentials are supplied per session and never serialized.</summary>
+/// <summary>SSH transport with OpenSSH known_hosts verification and optional explicit pinning.</summary>
 public sealed class SshSession : IDisposable
 {
     private readonly SshClient client;
@@ -29,6 +29,8 @@ public sealed class SshSession : IDisposable
         var normalized = SshHostKeyFingerprint.Normalize(pinned);
         return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(observedHex.ToUpperInvariant()), Encoding.ASCII.GetBytes(normalized));
     }
+
+    internal static bool IsValidOptionalHostKeyPin(string? value) => string.IsNullOrWhiteSpace(value) || SshHostKeyFingerprint.IsValid(value);
     public event Action<string>? OutputReceived
     {
         add
@@ -61,13 +63,22 @@ public sealed class SshSession : IDisposable
         await ReadLoopAsync().ConfigureAwait(false);
     }
 
-    public static async Task<SshSession> ConnectPasswordAsync(string host, int port, string username, string password, string pinnedFingerprint, SshConnectionOptions? options = null, CancellationToken cancellationToken = default)
+    public static async Task<SshSession> ConnectPasswordAsync(
+        string host,
+        int port,
+        string username,
+        string password,
+        string pinnedFingerprint,
+        SshConnectionOptions? options = null,
+        CancellationToken cancellationToken = default,
+        Func<string, bool>? trustUnknownHost = null)
     {
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)) throw new ArgumentException("Host, username and password are required.");
-        if (!SshHostKeyFingerprint.IsValid(pinnedFingerprint))
-            throw new ArgumentException("A valid, verified SHA-256 SSH host key fingerprint is required.", nameof(pinnedFingerprint));
+        if (!IsValidOptionalHostKeyPin(pinnedFingerprint))
+            throw new ArgumentException("The optional SSH host-key pin must be a valid SHA-256 fingerprint.", nameof(pinnedFingerprint));
         var terminal = options ?? new SshConnectionOptions();
         if (!terminal.IsValid()) throw new ArgumentException("SSH connection settings are invalid.", nameof(options));
+        var knownHosts = OpenSshKnownHosts.ForCurrentUser();
         var connection = new ConnectionInfo(host, port, username, new PasswordAuthenticationMethod(username, password));
         connection.Timeout = TimeSpan.FromSeconds(terminal.ConnectionTimeoutSeconds);
         var client = new SshClient(connection)
@@ -77,10 +88,72 @@ public sealed class SshSession : IDisposable
                 : TimeSpan.FromSeconds(terminal.KeepAliveIntervalSeconds)
         };
         string observed = "";
+        string? hostKeyFailure = null;
+        bool userDeclinedHostKey = false;
         client.HostKeyReceived += (_, args) =>
         {
             observed = Convert.ToHexString(SHA256.HashData(args.HostKey));
-            args.CanTrust = FingerprintMatches(observed, pinnedFingerprint);
+            args.CanTrust = false;
+            try
+            {
+                SshKnownHostStatus status = knownHosts.Check(host, port, args.HostKeyName, args.HostKey);
+                if (status == SshKnownHostStatus.Revoked)
+                {
+                    hostKeyFailure = $"The SSH host key offered by {host} is marked revoked in {knownHosts.FilePath}. No connection was made.";
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(pinnedFingerprint))
+                {
+                    args.CanTrust = FingerprintMatches(observed, pinnedFingerprint);
+                    if (!args.CanTrust)
+                        hostKeyFailure = $"The SSH host key for {host} does not match the explicit pin saved on this connection. No connection was made.";
+                    return;
+                }
+
+                switch (status)
+                {
+                    case SshKnownHostStatus.Trusted:
+                        args.CanTrust = true;
+                        return;
+                    case SshKnownHostStatus.Changed:
+                        hostKeyFailure = $"The SSH host key for {host} has changed from the key saved in {knownHosts.FilePath}. Verify the new key through a trusted channel before updating known_hosts.";
+                        return;
+                    case SshKnownHostStatus.Unknown:
+                        string fingerprint = OpenSshKnownHosts.FormatSha256Fingerprint(args.HostKey);
+                        bool accepted = trustUnknownHost is not null && trustUnknownHost(fingerprint);
+                        if (!accepted)
+                        {
+                            SshKnownHostStatus statusAfterDecline = knownHosts.TrustUnknown(host, port, args.HostKeyName, args.HostKey, accepted: false);
+                            if (statusAfterDecline == SshKnownHostStatus.Revoked)
+                                hostKeyFailure = $"The SSH host key offered by {host} is marked revoked in {knownHosts.FilePath}. No connection was made.";
+                            else if (statusAfterDecline == SshKnownHostStatus.Changed)
+                                hostKeyFailure = $"The SSH host key for {host} changed while the trust prompt was open. Verify the current key through a trusted channel before updating known_hosts.";
+                            else
+                            {
+                                userDeclinedHostKey = true;
+                                hostKeyFailure = "The SSH host key was not accepted. No connection was made and no key was saved.";
+                            }
+                            return;
+                        }
+
+                        SshKnownHostStatus savedStatus = knownHosts.TrustUnknown(host, port, args.HostKeyName, args.HostKey, accepted: true);
+                        if (savedStatus == SshKnownHostStatus.Trusted)
+                        {
+                            args.CanTrust = true;
+                            return;
+                        }
+                        hostKeyFailure = savedStatus == SshKnownHostStatus.Revoked
+                            ? $"The SSH host key offered by {host} is marked revoked in {knownHosts.FilePath}. No connection was made."
+                            : $"The SSH host key for {host} changed while the trust prompt was open. Refresh and verify the current key before connecting.";
+                        return;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or CryptographicException)
+            {
+                hostKeyFailure = $"WayPoint could not verify or save the SSH host key in {knownHosts.FilePath}. No connection was made. {ex.Message}";
+                args.CanTrust = false;
+            }
         };
         try
         {
@@ -91,7 +164,14 @@ public sealed class SshSession : IDisposable
                 (uint)(terminal.TerminalColumns * 8), (uint)(terminal.TerminalRows * 16), 4096);
             return new SshSession(client, shell) { HostFingerprint = observed };
         }
-        catch { client.Dispose(); throw; }
+        catch (Exception ex)
+        {
+            client.Dispose();
+            if (cancellationToken.IsCancellationRequested) throw;
+            if (hostKeyFailure is not null)
+                throw new SshHostKeyVerificationException(hostKeyFailure, userDeclinedHostKey, ex);
+            throw;
+        }
     }
     public Task SendAsync(string command, CancellationToken cancellationToken = default) => Task.Run(() => { cancellationToken.ThrowIfCancellationRequested(); shell.Write(command); shell.Flush(); }, cancellationToken);
     private async Task ReadLoopAsync()

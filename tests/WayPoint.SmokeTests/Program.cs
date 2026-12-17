@@ -2549,8 +2549,45 @@ Check(SshSession.FingerprintMatches(pin, string.Join(":", Enumerable.Range(0, 32
 Check(!SshSession.FingerprintMatches(pin, new string('B', 64)), "Wrong SSH host key pin rejected");
 Check(!SshSession.FingerprintMatches(pin, "SHA256:not-hex"), "Malformed SSH host key pin rejected");
 Check(!SshSession.FingerprintMatches(pin, ""), "Empty SSH host key pin rejected");
-try { await SshSession.ConnectPasswordAsync("127.0.0.1", 22, "test-user", "test-password", ""); throw new Exception("SSH transport accepted an empty host-key pin"); }
-catch (ArgumentException) { }
+Check(SshSession.IsValidOptionalHostKeyPin("") && SshSession.IsValidOptionalHostKeyPin(null) && SshSession.IsValidOptionalHostKeyPin(pin) &&
+    !SshSession.IsValidOptionalHostKeyPin("not-a-fingerprint"), "SSH host-key pins are optional while malformed explicit pins remain invalid");
+var knownHostsPath = Path.Combine(testDir, "ssh", "known_hosts");
+var knownHosts = new OpenSshKnownHosts(knownHostsPath);
+byte[] firstSshHostKey = RandomNumberGenerator.GetBytes(48);
+byte[] changedSshHostKey = RandomNumberGenerator.GetBytes(48);
+var declinedKnownHostsPath = Path.Combine(testDir, "ssh", "declined_known_hosts");
+Check(new OpenSshKnownHosts(declinedKnownHostsPath).TrustUnknown("declined.example.test", 22, "ssh-ed25519", firstSshHostKey, accepted: false) == SshKnownHostStatus.Unknown &&
+    !File.Exists(declinedKnownHostsPath), "Declining SSH first-use trust does not create or write a known_hosts file");
+Check(knownHosts.Check("ssh.example.test", 22, "ssh-ed25519", firstSshHostKey) == SshKnownHostStatus.Unknown,
+    "An unseen SSH host starts untrusted");
+Check(knownHosts.TrustUnknown("ssh.example.test", 22, "ssh-ed25519", firstSshHostKey, accepted: true) == SshKnownHostStatus.Trusted &&
+    File.ReadAllText(knownHostsPath).Contains($"ssh.example.test ssh-ed25519 {Convert.ToBase64String(firstSshHostKey)}", StringComparison.Ordinal),
+    "Accepting first-use trust appends a standard OpenSSH known_hosts public-key line");
+Check(knownHosts.Check("SSH.EXAMPLE.TEST", 22, "ssh-ed25519", firstSshHostKey) == SshKnownHostStatus.Trusted,
+    "OpenSSH known_hosts trust is retained and hostname matching is case-insensitive");
+Check(knownHosts.Check("ssh.example.test", 22, "ssh-ed25519", changedSshHostKey) == SshKnownHostStatus.Changed &&
+    knownHosts.TrustUnknown("ssh.example.test", 22, "ssh-ed25519", changedSshHostKey, accepted: true) == SshKnownHostStatus.Changed,
+    "A changed SSH host key is rejected and never silently appended");
+var nonDefaultPortKey = RandomNumberGenerator.GetBytes(48);
+Check(knownHosts.TrustUnknown("ssh.example.test", 2222, "ssh-ed25519", nonDefaultPortKey, accepted: true) == SshKnownHostStatus.Trusted &&
+    knownHosts.Check("ssh.example.test", 2222, "ssh-ed25519", nonDefaultPortKey) == SshKnownHostStatus.Trusted &&
+    knownHosts.Check("ssh.example.test", 22, "ssh-ed25519", firstSshHostKey) == SshKnownHostStatus.Trusted,
+    "Non-default SSH ports use isolated OpenSSH [host]:port known_hosts identities");
+var hashedHostsPath = Path.Combine(testDir, "ssh", "hashed_known_hosts");
+var hashedHostKey = RandomNumberGenerator.GetBytes(48);
+byte[] hashedHostSalt = RandomNumberGenerator.GetBytes(20);
+byte[] hashedHostDigest = HMACSHA1.HashData(hashedHostSalt, Encoding.UTF8.GetBytes("[hashed.example.test]:2200"));
+File.WriteAllText(hashedHostsPath,
+    $"|1|{Convert.ToBase64String(hashedHostSalt)}|{Convert.ToBase64String(hashedHostDigest)} ssh-ed25519 {Convert.ToBase64String(hashedHostKey)} hashed fixture{Environment.NewLine}");
+Check(new OpenSshKnownHosts(hashedHostsPath).Check("hashed.example.test", 2200, "ssh-ed25519", hashedHostKey) == SshKnownHostStatus.Trusted,
+    "OpenSSH HMAC-SHA1 hashed hostnames and non-default ports are recognized");
+var revokedHostsPath = Path.Combine(testDir, "ssh", "revoked_known_hosts");
+var revokedHostKey = RandomNumberGenerator.GetBytes(48);
+File.WriteAllText(revokedHostsPath,
+    $"@revoked revoked.example.test ssh-ed25519 {Convert.ToBase64String(revokedHostKey)} revoked fixture{Environment.NewLine}");
+Check(new OpenSshKnownHosts(revokedHostsPath).Check("revoked.example.test", 22, "ssh-ed25519", revokedHostKey) == SshKnownHostStatus.Revoked &&
+    new OpenSshKnownHosts(revokedHostsPath).TrustUnknown("revoked.example.test", 22, "ssh-ed25519", revokedHostKey, accepted: true) == SshKnownHostStatus.Revoked,
+    "OpenSSH revoked host keys remain blocked and are never re-added as trusted");
 try { await SshSession.ConnectPasswordAsync("127.0.0.1", 22, "test-user", "test-password", "not-a-fingerprint"); throw new Exception("SSH transport accepted a malformed host-key pin"); }
 catch (ArgumentException) { }
 var integratedConnectionString = SqlSchemaInspector.BuildConnectionString(new SqlServerProfile("sql-test\\instance", "waypoint_test", true));

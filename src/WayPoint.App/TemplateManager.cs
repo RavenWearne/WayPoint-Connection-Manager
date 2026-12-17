@@ -564,9 +564,9 @@ public partial class MainWindow
         var sshRows = AddSettingField(sshSettingsPanel, "Terminal rows", sshSettings.TerminalRows.ToString());
         var sshModePanel = new StackPanel();
         var sshOptionsMode = Mode("SSH settings behavior", original.SshOptionsMode, true, sshModePanel);
-        var sshPinLabel = new TextBlock { Text = "Pinned SSH SHA-256 host key fingerprint (fixed host only)", Margin = new Thickness(0, 2, 0, 2) };
-        var sshPin = new TextBox { Text = original.HostKeyFingerprint, ToolTip = "Paste the 64-character SHA-256 hex fingerprint verified through a trusted channel." };
-        AutomationProperties.SetName(sshPin, "Pinned SSH SHA-256 host key fingerprint");
+        var sshPinLabel = new TextBlock { Text = "Optional explicit SSH host-key pin (fixed host only)", Margin = new Thickness(0, 2, 0, 2) };
+        var sshPin = new TextBox { Text = original.HostKeyFingerprint, ToolTip = "Optional 64-character SHA-256 hex pin. Leave blank to trust on first use and save the key in the Windows user's OpenSSH known_hosts file." };
+        AutomationProperties.SetName(sshPin, "Optional explicit SSH host-key pin");
         AutomationProperties.SetLabeledBy(sshPin, sshPinLabel);
         void UpdateRdpVisibility()
         {
@@ -586,8 +586,8 @@ public partial class MainWindow
             sshSettingsPanel.Visibility = sshModePanel.Visibility = isSsh ? Visibility.Visible : Visibility.Collapsed;
             sshPin.IsEnabled = isSsh && hostMode.SelectedItem is TemplateFieldMode.Fixed;
             sshPin.ToolTip = sshPin.IsEnabled
-                ? "Paste the 64-character SHA-256 hex fingerprint verified through a trusted channel."
-                : "A host-key pin belongs to one fixed host; select Fixed host behavior to use one.";
+                ? "Optional 64-character SHA-256 hex pin. Leave blank to trust on first use and save the key in the Windows user's OpenSSH known_hosts file."
+                : "Only needed to explicitly pin one fixed host. Leave blank to use first-use trust in the Windows user's OpenSSH known_hosts file.";
         }
         protocol.SelectionChanged += (_, _) => { UpdateRdpVisibility(); UpdateSshPinVisibility(); };
         hostMode.SelectionChanged += (_, _) => UpdateSshPinVisibility();
@@ -607,7 +607,7 @@ public partial class MainWindow
                 var candidate = original with { Name = name.Text.Trim(), Description = description.Text.Trim(), Protocol = (string)protocol.SelectedItem, Host = selectedHostMode == TemplateFieldMode.Fixed ? host.Text.Trim() : "", Username = selectedUserMode == TemplateFieldMode.Fixed ? user.Text.Trim() : "", Port = selectedPortMode == TemplateFieldMode.Fixed ? portValue : null, HostKeyFingerprint = string.Equals(protocol.SelectedItem?.ToString(), "SSH", StringComparison.OrdinalIgnoreCase) && selectedHostMode == TemplateFieldMode.Fixed ? sshPin.Text.Trim() : "", RdpOptions = new RdpConnectionOptions(rdpDomain.Text.Trim(), width, height, RdpOptionChoices.GetColorDepth(rdpColorDepth.SelectedValue), rdpClipboard.IsChecked == true, rdpDrives.IsChecked == true, rdpPrinters.IsChecked == true, gatewayHost.Text.Trim(), (RdpGatewayUsageMethod)Math.Max(0, gatewayUsage.SelectedIndex), gatewayAuthentication.SelectedValue is RdpGatewayAuthentication gatewayAuth ? gatewayAuth : RdpGatewayAuthentication.Password, audioRedirection.SelectedValue is RdpAudioRedirection audioMode ? audioMode : RdpAudioRedirection.PlayOnClient, redirectMicrophone.IsChecked == true, enableNla.IsChecked == true, useMultipleMonitors.IsChecked == true, gatewayUsername.Text.Trim(), gatewayDomain.Text.Trim(), useConnectionCredentials.IsChecked == true, rdpSmartSizing.IsChecked == true, serverAuthentication.SelectedValue is RdpServerAuthenticationLevel authLevel ? authLevel : RdpServerAuthenticationLevel.Require), SshOptions = new SshConnectionOptions(int.Parse(sshTimeout.Text), int.Parse(sshKeepAlive.Text), sshTerminalType.Text.Trim(), int.Parse(sshColumns.Text), int.Parse(sshRows.Text)), SshOptionsMode = string.Equals(protocol.SelectedItem?.ToString(), "SSH", StringComparison.OrdinalIgnoreCase) ? selectedSshOptionsMode : TemplateFieldMode.Fixed, HostMode = selectedHostMode, UsernameMode = selectedUserMode, PortMode = selectedPortMode, RdpOptionsMode = TemplateFieldMode.Fixed, RdpDomainMode = (TemplateFieldMode)rdpDomainMode.SelectedItem, RdpDisplayMode = (TemplateFieldMode)rdpDisplayMode.SelectedItem, RdpColorDepthMode = (TemplateFieldMode)rdpColorDepthMode.SelectedItem, RdpRedirectionMode = (TemplateFieldMode)rdpRedirectionMode.SelectedItem, RdpGatewayMode = (TemplateFieldMode)rdpGatewayMode.SelectedItem, RdpAudioMode = (TemplateFieldMode)rdpAudioMode.SelectedItem, RdpSecurityMode = (TemplateFieldMode)rdpSecurityMode.SelectedItem };
                 LocalTemplateRepository.ValidateAll([candidate]); result = candidate; dialog.Close();
             }
-            catch (Exception ex) when (ex is InvalidDataException or FormatException or OverflowException) { WayPointMessageDialog.Show(dialog, "Check the template name, field settings, port and SSH host-key fingerprint.", "Template settings", MessageBoxButton.OK, MessageBoxImage.Information); }
+            catch (Exception ex) when (ex is InvalidDataException or FormatException or OverflowException) { WayPointMessageDialog.Show(dialog, "Check the template name, field settings, port and optional SSH host-key pin.", "Template settings", MessageBoxButton.OK, MessageBoxImage.Information); }
         };
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(24, 10, 24, 18) };
         footer.Children.Add(save);

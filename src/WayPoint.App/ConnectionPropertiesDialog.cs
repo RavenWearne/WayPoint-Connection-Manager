@@ -307,7 +307,7 @@ public partial class MainWindow
         var username = new TextBox { Text = node.Username, ToolTip = $"Inherited username: {effective?.Username}" };
         var hostKey = new TextBox
         {
-            Text = node.HostKeyFingerprint, ToolTip = "SHA-256 host key fingerprint. Verify it through a trusted channel before connecting."
+            Text = node.HostKeyFingerprint, ToolTip = "Optional explicit SHA-256 pin. Leave blank to use first-use trust and the Windows user's OpenSSH known_hosts file."
         };
         var sshSettings = viewModel.GetEffectiveSshOptions(node.Id) ?? node.SshOptions;
         var inheritSshOptions = new CheckBox { Content = "Inherit SSH settings from the nearest folder", IsChecked = node.InheritSshOptions, Margin = new Thickness(0, 0, 0, 8) };
@@ -460,14 +460,14 @@ public partial class MainWindow
         var sshHeader = new TextBlock { Text = "SSH host verification", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         var sshDescription = new TextBlock
         {
-            Text = "Pin the SHA-256 host key after checking it through a trusted channel. A mismatch blocks the SSH connection.",
+            Text = "On first connect, WayPoint shows the server's SHA-256 fingerprint and offers to save the key in this Windows user's OpenSSH known_hosts file. Later connections verify it automatically; changed or revoked keys are blocked. An explicit pin can be entered here if required.",
             TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 0, 0, 8)
         };
         security.Children.Add(sshHeader); security.Children.Add(sshDescription);
         security.Children.Add(inheritSshOptions);
-        var hostKeyLabel = new TextBlock { Text = "Pinned SHA-256 fingerprint", Margin = new Thickness(0, 4, 0, 5) };
-        AutomationProperties.SetName(hostKeyLabel, "Pinned SHA-256 fingerprint");
-        AutomationProperties.SetName(hostKey, "Pinned SHA-256 fingerprint");
+        var hostKeyLabel = new TextBlock { Text = "Optional explicit SHA-256 pin", Margin = new Thickness(0, 4, 0, 5) };
+        AutomationProperties.SetName(hostKeyLabel, "Optional explicit SHA-256 pin");
+        AutomationProperties.SetName(hostKey, "Optional explicit SHA-256 pin; leave blank for first-use trust");
         AutomationProperties.SetLabeledBy(hostKey, hostKeyLabel);
         security.Children.Add(hostKeyLabel);
         security.Children.Add(hostKey);

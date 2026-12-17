@@ -62,7 +62,7 @@ Use **Export RDP and Login Details...** in an RDP connection's context menu to c
 
 ### SSH, VNC, Telnet, and web
 
-SSH asks you to verify the server fingerprint the first time. Compare it with a trusted value before accepting. VNC and Telnet do not encrypt their traffic; use them only on trusted networks or through a secure tunnel. Web connections open in your browser.
+On first SSH connection, WayPoint displays the server's SHA-256 fingerprint and asks whether to trust it. Choose **Yes** to save the key for this Windows user in `%USERPROFILE%\\.ssh\\known_hosts`, in OpenSSH format. You do not need to copy or enter the fingerprint; comparing it with a trusted source is an optional extra security check. Later connections check the saved key automatically. A changed or revoked key is blocked; verify a legitimate key change before updating the known_hosts entry. An optional explicit fingerprint pin remains available in connection properties. VNC and Telnet do not encrypt their traffic; use them only on trusted networks or through a secure tunnel. Web connections open in your browser.
 
 ## Credentials and backups
 

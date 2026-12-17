@@ -31,10 +31,17 @@ public partial class MainWindow
         var saved = ReadSavedCredential(node, effectivePort);
         var user = new TextBox { Text = saved?.Username ?? viewModel.GetEffectiveSettings(node.Id)?.Username ?? node.Username, ToolTip = "SSH username" };
         var password = new PasswordBox { Password = GetSqlStoredCredentials(node)?.Password ?? saved?.Password ?? "", Margin = new Thickness(0,8,0,0) };
-        var fingerprint = new TextBox { Text = node.HostKeyFingerprint, Margin = new Thickness(0,8,0,0), ToolTip = "SHA-256 host key fingerprint as uppercase hex" };
         var port = new TextBox { Text = effectivePort.ToString(), Margin = new Thickness(0,8,0,0) };
         var remember = new CheckBox { Content = "Remember securely in Windows Credential Manager", IsChecked = saved?.Password is not null, Visibility = viewModel.IsSqlWorkspace || viewModel.FindById(node.Id) is null ? Visibility.Collapsed : Visibility.Visible, Margin = new Thickness(0,8,0,0) };
-        panel.Children.Add(new TextBlock { Text = "Username" }); panel.Children.Add(user); panel.Children.Add(new TextBlock { Text = "Password", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(password); panel.Children.Add(new TextBlock { Text = "Verified SHA-256 host fingerprint", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(fingerprint); panel.Children.Add(new TextBlock { Text = "Port", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(port); panel.Children.Add(remember);
+        panel.Children.Add(new TextBlock { Text = "Username" }); panel.Children.Add(user); panel.Children.Add(new TextBlock { Text = "Password", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(password); panel.Children.Add(new TextBlock { Text = "Port", Margin = new Thickness(0, 8, 0, 0) }); panel.Children.Add(port); panel.Children.Add(remember);
+        var hostKeyInfo = new TextBlock
+        {
+            Text = "On first use, WayPoint asks you to trust the server's SHA-256 host key and saves it in this Windows user's OpenSSH known_hosts file. Changed keys are rejected.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
+        hostKeyInfo.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        panel.Children.Add(hostKeyInfo);
         CancellationTokenSource? connectCancellation = null;
         SshSession? pendingSession = null;
         bool isConnecting = false;
@@ -63,16 +70,15 @@ public partial class MainWindow
             try
             {
                 string sessionPassword = password.Password;
-                SshSession session = pendingSession = await SshSession.ConnectPasswordAsync(node.Host, portNumber, user.Text, sessionPassword, fingerprint.Text, viewModel.GetEffectiveSshOptions(node.Id) ?? node.SshOptions, attemptCancellation.Token);
+                SshSession session = pendingSession = await SshSession.ConnectPasswordAsync(
+                    node.Host, portNumber, user.Text, sessionPassword, node.HostKeyFingerprint,
+                    viewModel.GetEffectiveSshOptions(node.Id) ?? node.SshOptions,
+                    attemptCancellation.Token,
+                    keyFingerprint => ConfirmSshHostKey(dialog, node.Host, portNumber, keyFingerprint, attemptCancellation.Token));
                 password.Clear();
                 bool workspaceChanged = !viewModel.IsCurrentWorkspace(sourceWorkspaceIdentity);
                 if (!workspaceChanged && !SaveOrForgetCredential(node, portNumber, remember.IsChecked == true, user.Text, sessionPassword))
                     WayPointMessageDialog.Show(dialog, "The SSH session connected, but the credential preference could not be saved.", "Credential storage", MessageBoxButton.OK, MessageBoxImage.Warning);
-                if (!workspaceChanged && !viewModel.IsSqlWorkspace && viewModel.FindById(node.Id) is not null && !string.Equals(node.HostKeyFingerprint, fingerprint.Text.Trim(), StringComparison.Ordinal))
-                {
-                    viewModel.Selected = viewModel.FindById(node.Id);
-                    viewModel.SetHostKeyFingerprint(fingerprint.Text);
-                }
                 if (openInWindow)
                 {
                     var terminal = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -151,14 +157,28 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 isConnecting = false;
+                if (ex is SshHostKeyVerificationException { UserDeclined: true })
+                {
+                    connect.IsEnabled = true;
+                    cancelSsh.Content = "Cancel";
+                    cancelSsh.IsEnabled = true;
+                    password.Clear();
+                    return;
+                }
+
                 string diagnosticReference = DiagnosticLog.Write("SSH connection failed", ex);
                 connect.IsEnabled = true;
                 cancelSsh.Content = "Cancel";
                 cancelSsh.IsEnabled = true;
-                string failureMessage = diagnosticReference.Length == 0
-                    ? "The SSH connection could not be established. Check network access, the credentials and the pinned host fingerprint."
-                    : $"The SSH connection could not be established. Check network access, the credentials and the pinned host fingerprint. A redacted diagnostic entry was saved locally (reference {diagnosticReference}).";
-                WayPointMessageDialog.Show(dialog, failureMessage, "SSH connection failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (ex is SshHostKeyVerificationException hostKeyError)
+                    WayPointMessageDialog.Show(dialog, hostKeyError.Message, "SSH host key verification", MessageBoxButton.OK, MessageBoxImage.Error);
+                else
+                {
+                    string failureMessage = diagnosticReference.Length == 0
+                        ? "The SSH connection could not be established. Check network access and the credentials."
+                        : $"The SSH connection could not be established. Check network access and the credentials. A redacted diagnostic entry was saved locally (reference {diagnosticReference}).";
+                    WayPointMessageDialog.Show(dialog, failureMessage, "SSH connection failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
             finally
             {
@@ -174,6 +194,26 @@ public partial class MainWindow
         dialog.Loaded += (_, _) => user.Focus();
         ApplyDialogFrame(dialog); dialog.ShowDialog();
     }
+
+    private bool ConfirmSshHostKey(Window owner, string host, int port, string fingerprint, CancellationToken cancellationToken)
+    {
+        bool Prompt()
+        {
+            if (cancellationToken.IsCancellationRequested || !owner.IsVisible) return false;
+            string endpoint = port == 22 ? host : $"{host}:{port}";
+            string knownHostsPath = OpenSshKnownHosts.ForCurrentUser().FilePath;
+            string message = $"The authenticity of this SSH host is not yet established.\n\nHost: {endpoint}\nSHA-256 fingerprint: {fingerprint}\n\nTrust this host key and save it to {knownHostsPath}? Verify the fingerprint through a trusted channel if you are unsure.";
+            return WayPointMessageDialog.Show(owner, message, "Trust SSH host key", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        }
+
+        try { return owner.Dispatcher.CheckAccess() ? Prompt() : owner.Dispatcher.Invoke(Prompt, DispatcherPriority.Send); }
+        catch (Exception ex) when (ex is InvalidOperationException or TaskCanceledException)
+        {
+            DiagnosticLog.Write("SSH host-key prompt could not be displayed", ex);
+            return false;
+        }
+    }
+
     private void ShowVncConnection(ConnectionNode node, bool openInWindow = false)
     {
         string sourceWorkspaceIdentity = viewModel.WorkspaceIdentity;
