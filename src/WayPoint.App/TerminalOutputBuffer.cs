@@ -19,6 +19,8 @@ internal sealed class TerminalOutputBuffer(int maxCharacters = 512_000)
         buffer.Append(value, start, value.Length - start);
     }
 
+    public void Clear() => buffer.Clear();
+
     public void Append(string? value)
     {
         if (string.IsNullOrEmpty(value)) return;

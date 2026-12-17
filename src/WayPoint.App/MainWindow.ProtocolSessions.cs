@@ -83,14 +83,13 @@ public partial class MainWindow
                 {
                     var terminal = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         FontFamily = new FontFamily("Cascadia Code, Consolas"), Background = (Brush)FindResource("BackgroundBrush"), BorderThickness = new Thickness(0), Padding = new Thickness(18), Text = "Connected securely." };
-                    var input = new TextBox { Margin = new Thickness(12), ToolTip = "Type a command and press Enter" };
-                    var terminalBuffer = new TerminalOutputBuffer();
-                    terminalBuffer.Append(terminal.Text);
+                    terminal.TextChanged += TerminalOutput_TextChanged;
+                    var input = new TextBox { Margin = new Thickness(12), ToolTip = "Type a command and press Enter. Ctrl+Shift+V pastes from the clipboard; select output and press Ctrl+Shift+C to copy." };
+                    var terminalBuffer = new SshTerminalOutputBuffer();
+                    terminalBuffer.Replace(terminal.Text);
                     var terminalPump = new TerminalOutputPump(text =>
                     {
-                        terminalBuffer.Append(text);
-                        terminal.Text = terminalBuffer.Text;
-                        terminal.ScrollToEnd();
+                        terminal.Text = terminalBuffer.Append(text);
                     }, Dispatcher);
                     Action<string> outputHandler = terminalPump.Append;
                     Action disconnectedHandler = () => Dispatcher.BeginInvoke(new Action(() =>
@@ -116,6 +115,7 @@ public partial class MainWindow
                             input.IsEnabled = false;
                         }
                         var layout = new DockPanel();
+                        layout.PreviewKeyDown += (_, keyEvent) => HandleTerminalClipboardShortcut(keyEvent, terminal, input);
                         DockPanel.SetDock(input, Dock.Bottom);
                         layout.Children.Add(input); layout.Children.Add(terminal);
                         input.KeyDown += async (_, keyEvent) =>
@@ -212,6 +212,54 @@ public partial class MainWindow
             DiagnosticLog.Write("SSH host-key prompt could not be displayed", ex);
             return false;
         }
+    }
+
+    private void TerminalOutput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is not TextBox output || !output.IsLoaded) return;
+        _ = output.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (output.IsLoaded) output.ScrollToEnd();
+        }));
+    }
+
+    private void TerminalGrid_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not Grid grid) return;
+        var output = grid.Children.OfType<TextBox>().FirstOrDefault(textBox => Grid.GetRow(textBox) == 1);
+        var input = grid.Children.OfType<TextBox>().FirstOrDefault(textBox => Grid.GetRow(textBox) == 2);
+        if (output is not null && input is not null) HandleTerminalClipboardShortcut(e, output, input);
+    }
+
+    private static void HandleTerminalClipboardShortcut(KeyEventArgs e, TextBox output, TextBox input)
+    {
+        if (Keyboard.Modifiers != (ModifierKeys.Control | ModifierKeys.Shift)) return;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var focused = Keyboard.FocusedElement as TextBox;
+        if (key == Key.C)
+        {
+            if (focused is not null && (ReferenceEquals(focused, output) || ReferenceEquals(focused, input)) && focused.SelectionLength > 0)
+            {
+                try { Clipboard.SetText(focused.SelectedText, TextDataFormat.UnicodeText); }
+                catch (Exception ex) { DiagnosticLog.Write("SSH terminal copy failed", ex); }
+            }
+            e.Handled = true;
+            return;
+        }
+
+        if (key != Key.V) return;
+        try
+        {
+            if (!Clipboard.ContainsText(TextDataFormat.UnicodeText)) { e.Handled = true; return; }
+            string pasted = Clipboard.GetText(TextDataFormat.UnicodeText).Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
+            int start = input.SelectionStart;
+            int length = input.SelectionLength;
+            input.Text = input.Text.Remove(start, length).Insert(start, pasted);
+            input.CaretIndex = start + pasted.Length;
+            input.Focus();
+        }
+        catch (Exception ex) { DiagnosticLog.Write("SSH terminal paste failed", ex); }
+        e.Handled = true;
     }
 
     private void ShowVncConnection(ConnectionNode node, bool openInWindow = false)

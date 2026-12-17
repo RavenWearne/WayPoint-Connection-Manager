@@ -18,6 +18,7 @@ public sealed class ConnectionSession : INotifyPropertyChanged
     private string rdpPreparationMessage = "Starting remote desktop…";
     private string terminalOutput = "";
     private readonly TerminalOutputBuffer terminalOutputBuffer = new();
+    private readonly SshTerminalOutputBuffer sshTerminalOutputBuffer = new();
 
     internal ConnectionSession(string name, string protocol, string host, Guid sourceConnectionId, string sourceWorkspaceIdentity)
     {
@@ -133,14 +134,26 @@ public sealed class ConnectionSession : INotifyPropertyChanged
     public string TerminalOutput
     {
         get => terminalOutput;
-        set { terminalOutputBuffer.Replace(value); terminalOutput = terminalOutputBuffer.Text; Raise(); }
+        set
+        {
+            if (IsSshProtocol) { sshTerminalOutputBuffer.Replace(value); terminalOutput = sshTerminalOutputBuffer.Text; }
+            else { terminalOutputBuffer.Replace(value); terminalOutput = terminalOutputBuffer.Text; }
+            Raise();
+        }
     }
 
     internal void AppendTerminalOutput(string text)
     {
-        terminalOutputBuffer.Append(text);
-        terminalOutput = terminalOutputBuffer.Text;
+        terminalOutput = IsSshProtocol ? sshTerminalOutputBuffer.Append(text) : AppendTelnetOutput(text);
         Raise(nameof(TerminalOutput));
+    }
+
+    private bool IsSshProtocol => Protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase) || Protocol.Equals("SSH2", StringComparison.OrdinalIgnoreCase);
+
+    private string AppendTelnetOutput(string text)
+    {
+        terminalOutputBuffer.Append(text);
+        return terminalOutputBuffer.Text;
     }
     internal void RefreshVncState()
     {

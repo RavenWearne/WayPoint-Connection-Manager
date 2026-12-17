@@ -1774,6 +1774,14 @@ Check(sshRemoteClose.TryBeginDispose() && sshRemoteClose.IsDisposed && !sshRemot
 var terminalOutput = new TerminalOutputBuffer(12);
 terminalOutput.Append("first\n"); terminalOutput.Append("second\n"); terminalOutput.Append("latest");
 Check(terminalOutput.Text.Length <= 12 && terminalOutput.Text.EndsWith("latest", StringComparison.Ordinal), "SSH terminal history stays bounded while retaining the latest output");
+var sshDisplay = new SshTerminalOutputBuffer(128);
+sshDisplay.Append("old output\r\nclear\r\n\u001b[H\u001b[2");
+string clearedSshDisplay = sshDisplay.Append("J\u001b[3J\u001b[32mready$ \u001b[0m");
+Check(clearedSshDisplay == "ready$ ", "SSH ANSI clear-screen sequences clear prior history and color sequences remain invisible");
+var splitSshEscape = new SshTerminalOutputBuffer(128);
+splitSshEscape.Append("before\u001b]");
+string splitOscOutput = splitSshEscape.Append("0;terminal title\u0007after");
+Check(splitOscOutput == "beforeafter", "SSH OSC title sequences split across output chunks are stripped without losing terminal text");
 var unicodeTerminalOutput = new TerminalOutputBuffer(2); unicodeTerminalOutput.Append("a\U0001F600");
 Check(unicodeTerminalOutput.Text == "\U0001F600", "SSH terminal history trims Unicode without splitting surrogate pairs");
 string pumpedTerminalOutput = "";

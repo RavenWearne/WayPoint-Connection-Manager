@@ -360,15 +360,15 @@
                                             <TextBlock Text="Close this tab to cancel." Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" />
                                         </StackPanel>
                                     </Border>
-                                    <Grid Visibility="{Binding HasTerminalSession, Converter={StaticResource BooleanVisibility}}">
+                                    <Grid Visibility="{Binding HasTerminalSession, Converter={StaticResource BooleanVisibility}}" PreviewKeyDown="TerminalGrid_PreviewKeyDown">
                                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                         <Border Grid.Row="0" Padding="14,7" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                                                 Visibility="{Binding IsTerminalDisconnected, Converter={StaticResource BooleanVisibility}}">
                                             <TextBlock Text="{Binding TerminalDisconnectedText}" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
                                         </Border>
-                                        <TextBox Grid.Row="1" Text="{Binding TerminalOutput}" AutomationProperties.Name="Terminal output" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                        <TextBox Grid.Row="1" Text="{Binding TerminalOutput}" TextChanged="TerminalOutput_TextChanged" AutomationProperties.Name="Terminal output" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                                  FontFamily="Cascadia Code, Consolas" Background="{DynamicResource BackgroundBrush}" BorderThickness="0" Padding="18" />
-                                        <TextBox x:Name="TerminalInput" Grid.Row="2" KeyDown="TerminalInput_KeyDown" IsEnabled="{Binding IsLiveTerminal}" AutomationProperties.Name="Terminal input" ToolTip="Type a line and press Enter" Margin="12" />
+                                        <TextBox x:Name="TerminalInput" Grid.Row="2" KeyDown="TerminalInput_KeyDown" IsEnabled="{Binding IsLiveTerminal}" AutomationProperties.Name="Terminal input" ToolTip="Type a line and press Enter · Ctrl+Shift+V pastes from the clipboard; select output and press Ctrl+Shift+C to copy" Margin="12" />
                                     </Grid>
                                 </Grid>
                             </DataTemplate>
