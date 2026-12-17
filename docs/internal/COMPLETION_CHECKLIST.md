@@ -6,8 +6,9 @@
 - [x] Make SSH terminal output follow new lines, process ANSI clear-screen sequences, and support Ctrl+Shift+C copy / Ctrl+Shift+V paste in docked and detached sessions.
 - [x] Update the application version, installation/download links and release documentation for 0.2.3.
 - [x] Restore locked dependencies, build Release with zero warnings or errors, and pass the workspace smoke suite. The dangling-symlink subcase was skipped because Windows denied symlink creation.
-- [x] Build and verify the 0.2.3 portable ZIP, unsigned per-user installer, Velopack package/feed, source archive and SHA-256 sidecars.
-- [x] Publish the stable GitHub release with source, portable, installer and updater assets.
+- [x] Build and verify the 0.2.3 portable ZIP: six-file allowlist, exact locked SNI license, published-file hashes, documentation, checksum and executable version 0.2.3.0.
+- [x] Build the unsigned per-user installer and Velopack full package/feed; generate SHA-256 sidecars for every distributed asset.
+- [x] Create the 0.2.3 source archive and publish the stable GitHub release with source, portable, installer and updater assets. All 18 release assets have SHA-256 sidecars.
 - [ ] Validate new SSH terminal behavior against a live SSH endpoint; Azure multi-user, Windows display and installer install/uninstall checks remain owner-side validation.
 
 ## Historical source 0.2.2
