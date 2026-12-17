@@ -9,7 +9,7 @@
 - [x] After SQL import, clear search/filter state, expand imported folder paths, select the first imported connection and report imported/duplicate counts. Add smoke coverage for visibility and the confirmation summary.
 - [x] Locked restore and Release build (0 warnings/errors) passed. The full workspace smoke suite, including the 0.2.1 imported-tree visibility and count-summary regressions, passed. The approved isolated SQL integration suite passed on 0.2.0; a password-bearing import round-tripped under the test database's existing default key without rotation.
 - [x] Build the 0.2.1 portable ZIP and verify its six-entry allowlist, SNI license, published-file hashes, documentation and executable version 0.2.1.0. Generate the per-user installer, Velopack package/feed and SHA-256 sidecars; installer is unsigned.
-- [ ] Create the 0.2.1 source archive and publish the stable GitHub release with prior release notes retained.
+- [x] Create the 0.2.1 source archive and publish the stable GitHub release with prior release notes retained: https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.1
 - [ ] Manually verify password-bearing import from the portable app on the approved isolated test workspace; external Azure/multi-user and install/uninstall checks remain owner-side validation.
 
 ## Historical source 0.1.45
