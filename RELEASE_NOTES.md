@@ -1,6 +1,11 @@
-# WayPoint Connection Manager 0.2.4
+# WayPoint Connection Manager 0.2.5
 
 ## What's new
+
+- **RDP startup fix:** Opening an RDP session no longer constructs the SSH terminal view. The SSH control is created only for an SSH terminal session.
+- **Safer crash handling:** The global UI exception handler shuts down through its owning application instance and marks dispatcher exceptions handled before showing the diagnostic dialog, avoiding a secondary error that hid the original failure.
+
+## Previous release highlights
 
 - **Connection import preview:** Review a searchable, virtualized list of ready, duplicate and invalid JSON rows before importing. Passwords stay hidden, existing connections are skipped, and imported items appear in the tree with a clear result count.
 - **Interactive SSH terminal:** Run full-screen terminal applications with live input, terminal resizing and scrollback. Output follows new lines, `clear` works as expected, and Ctrl+Shift+C / Ctrl+Shift+V provide local copy and paste.

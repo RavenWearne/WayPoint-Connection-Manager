@@ -1,6 +1,17 @@
 # WayPoint completion checklist
 
-## Included in source 0.2.4
+## Current source 0.2.5
+
+- [x] Keep the SSH-specific WPF terminal control out of the shared session visual tree and instantiate it only when a non-null SSH terminal session exists. This avoids constructing an unrelated control during RDP tab startup, matching the observed WPF parse failure.
+- [x] Make fatal dispatcher-error handling instance-bound and mark the exception handled before showing the native diagnostic dialog, preventing a secondary shutdown exception from masking the initial XAML failure.
+- [x] Restore and build Release with zero warnings or errors; the full workspace smoke suite passed. Windows denied the dangling-symlink case, while its ordinary temp-sentinel check passed.
+- [x] Build and verify the 0.2.5 portable ZIP against the exact allowlist, locked dependency licenses, bundled documentation, checksum and executable version 0.2.5.0.
+- [x] Build the unsigned per-user installer and Velopack package/feed.
+- [x] The user verified that an RDP connection opens successfully with the 0.2.5 candidate.
+- [x] Create the 0.2.5 source archive and publish the stable GitHub release with source, portable, installer and updater assets. All 18 distributed files include SHA-256 checksums.
+- [ ] The live RDP verification was user-side; Azure multi-user, Windows display edge cases, live SSH and installer install/uninstall validation remain owner-side checks.
+
+## Historical source 0.2.4 features
 
 - [x] Add a searchable, status-filterable, row-virtualized SQL import preview with ready, existing, duplicate-in-file and invalid states. Hide password values, import only ready rows, and recheck identity in the existing serializable SQL transaction.
 - [x] Share duplicate-identity normalization between preview and writer; preserve SSH username case sensitivity and include RDP domain. Add smoke coverage for row-level parse errors, fixed-host templates, identity rules and final counts.
@@ -13,7 +24,7 @@
 - [ ] Manually verify the duplicate-check progress/results dialogs and property-field alignment in light and dark themes, then test recoverable SQL duplicate cleanup on an isolated prepared database.
 - [ ] Manually verify interactive full-screen SSH programs, clipboard shortcuts and resize behavior against an owner-approved SSH test host. No live host was used during this implementation.
 
-## Current source 0.2.4
+## Historical release 0.2.4
 
 - [x] Consolidate the import preview, interactive SSH terminal, duplicate-hostname review and connection-properties alignment into the 0.2.4 release summary.
 - [x] Update the application version, installation/download links and release documentation for 0.2.4.

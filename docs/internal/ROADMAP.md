@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.2.4 is the current stable release. It adds an import preview, interactive SSH terminal, duplicate-hostname review and aligned connection properties to the SQL/mRemoteNG workspace, multi-user tree refresh, RDP workflows and SSH first-use trust. Source, portable, installer and updater assets include SHA-256 sidecars. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
+WayPoint 0.2.5 is the current stable release. It fixes the RDP startup crash by loading the SSH terminal control only for SSH sessions and improves global UI error handling. Source, portable, installer and updater assets include SHA-256 sidecars. The user confirmed RDP connects with this build; Azure, hosted CI, live SSH, Windows display and installer install/uninstall checks remain owner-side validation items.
 
 ## Implemented
 

@@ -2,7 +2,7 @@
 
 ## Install or run
 
-Download version 0.2.4 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.4).
+Download version 0.2.5 from [GitHub Releases](https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.5).
 
 For feature walkthroughs, see the [WayPoint User Guide](docs/USER_GUIDE.md) or open **Help > Documentation** in the application.
 

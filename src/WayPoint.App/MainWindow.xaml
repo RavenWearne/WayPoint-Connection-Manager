@@ -16,6 +16,23 @@
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanVisibility" />
+        <!-- A ContentControl creates this view only when a session exposes a
+             non-null SSH terminal. Keeping the VT control out of the shared
+             session template prevents RDP/VNC/Telnet tabs from constructing
+             an SSH-only control with no session attached. -->
+        <DataTemplate x:Key="SshTerminalContentTemplate">
+            <vt:TerminalControl Session="{Binding}" AllowDirectInput="True" ScrollbackLines="5000"
+                                FontFamily="Cascadia Mono, Cascadia Code, Consolas" FontSize="14"
+                                ScreenBackground="{DynamicResource TerminalBackgroundColor}"
+                                ScreenForeground="{DynamicResource TerminalForegroundColor}"
+                                Background="{DynamicResource BackgroundBrush}"
+                                AutomationProperties.Name="SSH terminal">
+                <vt:TerminalControl.InputBindings>
+                    <KeyBinding Key="C" Modifiers="Control,Shift" Command="{x:Static vt:TerminalControl.CopyCommand}" />
+                    <KeyBinding Key="V" Modifiers="Control,Shift" Command="{x:Static vt:TerminalControl.PasteCommand}" />
+                </vt:TerminalControl.InputBindings>
+            </vt:TerminalControl>
+        </DataTemplate>
         <Style x:Key="RibbonIconText" TargetType="local:RibbonGlyph">
             <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
             <Setter Property="FontSize" Value="16" />
@@ -368,17 +385,10 @@
                                                 Visibility="{Binding IsTerminalDisconnected, Converter={StaticResource BooleanVisibility}}">
                                             <TextBlock Text="{Binding TerminalDisconnectedText}" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
                                         </Border>
-                                        <vt:TerminalControl Grid.Row="1" Session="{Binding SshTerminal}" IsEnabled="{Binding IsLiveSsh}"
-                                                            Visibility="{Binding IsSshSession, Converter={StaticResource BooleanVisibility}}"
-                                                            AllowDirectInput="True" ScreenBackground="{DynamicResource TerminalBackgroundColor}"
-                                                            ScreenForeground="{DynamicResource TerminalForegroundColor}" ScrollbackLines="5000"
-                                                            FontFamily="Cascadia Mono, Cascadia Code, Consolas" FontSize="14"
-                                                            Background="{DynamicResource BackgroundBrush}" AutomationProperties.Name="SSH terminal">
-                                            <vt:TerminalControl.InputBindings>
-                                                <KeyBinding Key="C" Modifiers="Control,Shift" Command="{x:Static vt:TerminalControl.CopyCommand}" />
-                                                <KeyBinding Key="V" Modifiers="Control,Shift" Command="{x:Static vt:TerminalControl.PasteCommand}" />
-                                            </vt:TerminalControl.InputBindings>
-                                        </vt:TerminalControl>
+                                        <ContentControl Grid.Row="1" Content="{Binding SshTerminal}"
+                                                        ContentTemplate="{StaticResource SshTerminalContentTemplate}"
+                                                        IsEnabled="{Binding IsLiveSsh}"
+                                                        Visibility="{Binding IsSshSession, Converter={StaticResource BooleanVisibility}}" />
                                         <TextBox Grid.Row="1" Text="{Binding TerminalOutput}" TextChanged="TerminalOutput_TextChanged" AutomationProperties.Name="Telnet output"
                                                  Visibility="{Binding IsTelnetSession, Converter={StaticResource BooleanVisibility}}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                                  FontFamily="Cascadia Mono, Consolas" Background="{DynamicResource BackgroundBrush}" BorderThickness="0" Padding="18" />
