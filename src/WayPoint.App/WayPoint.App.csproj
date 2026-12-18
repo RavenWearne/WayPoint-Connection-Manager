@@ -40,9 +40,11 @@
     <Content Include="..\..\INSTALLATION.md" Link="INSTALLATION.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\docs\USER_GUIDE.md" Link="docs\USER_GUIDE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\licenses\VirtualTerminal-Apache-2.0.txt" Link="licenses\VirtualTerminal-Apache-2.0.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageReference Include="SSH.NET" Version="2026.0.1" />
+    <PackageReference Include="VirtualTerminal.WPF" Version="1.12.0" />
     <!-- Keep SqlClient's transitive Microsoft.Extensions graph on the current .NET 10 servicing patch. -->
     <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />

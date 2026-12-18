@@ -21,8 +21,12 @@ WayPoint Connection Manager is distributed with the NuGet packages listed below.
 | Microsoft.SqlServer.Server | 1.0.0 | MIT | © Microsoft Corporation. All rights reserved. |
 | SSH.NET | 2026.0.1 | MIT | Copyright © Renci 2010–2026 |
 | System.Threading.RateLimiting | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. |
+| VirtualTerminal.WPF | 1.12.0 | Apache-2.0 (package `LICENSE.txt`) | Rikitav Tim4ik |
+| VirtualTerminal | 1.12.0 | Apache-2.0 (package `LICENSE.txt`) | Rikitav Tim4ik |
 
 The `Lemutec.RemoteViewing` core library is built from the modified source at revision `ba1c44e4eca1b2dfceb7792cc0668a34ee8ef468` in `third_party/RemoteViewing`; the app references that project directly. The lock graph therefore records the core as a project dependency, not as a distributed NuGet core binary. WayPoint adds handling for a stream-close race in `VncClient.ThreadMain`. The WPF control binary remains the 1.2.1 NuGet package. Its NuGet metadata declares MIT, while the corresponding upstream repository README and `LICENSE.txt` state BSD 2-Clause. Both facts are recorded here; the source notice and zlib notice are reproduced below.
+
+The SSH terminal renderer uses `VirtualTerminal.WPF` and `VirtualTerminal` 1.12.0 from the repository and commit listed in the table. Both packages include Apache License 2.0 as `LICENSE.txt`; the exact package license is preserved in [`licenses/VirtualTerminal-Apache-2.0.txt`](licenses/VirtualTerminal-Apache-2.0.txt) and copied into the application output.
 
 ## MIT license text and attributions
 

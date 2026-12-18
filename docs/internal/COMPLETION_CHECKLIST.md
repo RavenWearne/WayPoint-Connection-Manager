@@ -1,5 +1,18 @@
 # WayPoint completion checklist
 
+## Unreleased work (not packaged)
+
+- [x] Add a searchable, status-filterable, row-virtualized SQL import preview with ready, existing, duplicate-in-file and invalid states. Hide password values, import only ready rows, and recheck identity in the existing serializable SQL transaction.
+- [x] Share duplicate-identity normalization between preview and writer; preserve SSH username case sensitivity and include RDP domain. Add smoke coverage for row-level parse errors, fixed-host templates, identity rules and final counts.
+- [x] Replace SSH line entry/output with a VT terminal in embedded and detached sessions. Send terminal input and resize updates over WayPoint's existing verified SSH.NET ShellStream; retain the saved known_hosts trust path, scrollback, ANSI screen controls and Ctrl+Shift+C/V.
+- [x] Preserve the new terminal dependency's Apache license in notices and the portable/installer packaging workflow.
+- [x] Add Tools duplicate-hostname scan with progress, virtualized results, explicit keep/remove preview, local recycle-bin rollback, and SQL rowversion-scoped archival in one transaction.
+- [x] Align all connection property text fields to the left and label the host field “Hostname”.
+- [x] Add smoke coverage for case-insensitive hostname grouping, cross-protocol matches, keeping the first tree entry, local bulk recycle, restore, and the SQL mutation coordinator path.
+- [x] Locked restore and Release win-x64 build passed with zero warnings or errors. The workspace smoke suite passed; its only skip was a dangling-symlink case unavailable under current Windows permissions.
+- [ ] Manually verify the duplicate-check progress/results dialogs and property-field alignment in light and dark themes, then test recoverable SQL duplicate cleanup on an isolated prepared database.
+- [ ] Manually verify interactive full-screen SSH programs, clipboard shortcuts and resize behavior against an owner-approved SSH test host. No live host was used during this implementation.
+
 ## Current source 0.2.3
 
 - [x] Consolidate the compact hamburger ribbon, SQL/mRemoteNG workspace and import workflows, multi-user tree refresh, and SSH first-use trust into the 0.2.3 release summary.

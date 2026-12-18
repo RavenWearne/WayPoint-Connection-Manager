@@ -56,6 +56,13 @@ $packageFolders = @($appAssets.packageFolders.PSObject.Properties | ForEach-Obje
 $sniLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "microsoft.data.sqlclient.sni.runtime\$sniPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (-not $sniLicenseSource) { throw "The license file for Microsoft.Data.SqlClient.SNI.runtime $sniPackageVersion was not found in the restored NuGet package cache." }
 Copy-Item -LiteralPath $sniLicenseSource -Destination (Join-Path $publishDir "Microsoft.Data.SqlClient.SNI.LICENSE.txt")
+$terminalPackageVersion = [string]$appLock.dependencies.'net10.0-windows7.0'.VirtualTerminal.resolved
+if (-not $terminalPackageVersion) { throw "The locked VirtualTerminal package version was not found." }
+$terminalLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "virtualterminal\$terminalPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $terminalLicenseSource) { throw "The license file for VirtualTerminal $terminalPackageVersion was not found in the restored NuGet package cache." }
+$terminalLicenseDirectory = Join-Path $publishDir "licenses"
+New-Item -ItemType Directory -Path $terminalLicenseDirectory -Force | Out-Null
+Copy-Item -LiteralPath $terminalLicenseSource -Destination (Join-Path $terminalLicenseDirectory "VirtualTerminal-Apache-2.0.txt")
 
 & $vpk pack --packId "com.waypoint.connectionmanager" --packVersion $version `
     --packDir $publishDir --mainExe "WayPoint.ConnectionManager.exe" --packAuthors "WayPoint" `

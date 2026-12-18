@@ -13,13 +13,14 @@ internal sealed class ProtocolSessionAdapter(SessionWorkspaceState workspace)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(transport);
-        var pump = Application.Current is { } application ? new TerminalOutputPump(session.AppendTerminalOutput, application.Dispatcher) : null;
-        Action<string> output = text => { if (pump is null) Dispatch(() => session.AppendTerminalOutput(text)); else pump.Append(text); };
+        var terminal = session.SshTerminalSession ?? throw new InvalidOperationException("The SSH terminal was not initialized.");
+        var pump = Application.Current is { } application ? new TerminalOutputPump(terminal.FeedOutput, application.Dispatcher) : null;
+        Action<string> output = text => { if (pump is null) Dispatch(() => terminal.FeedOutput(text)); else pump.Append(text); };
         Action disconnected = () => Dispatch(() =>
         {
             if (!workspace.Sessions.Contains(session)) return;
             pump?.Dispose();
-            session.AppendTerminalOutput("\r\n[SSH connection closed]\r\n");
+            terminal.MarkDisconnected();
             session.RefreshSshState();
         });
         BindTransport(session, pump,
@@ -27,7 +28,7 @@ internal sealed class ProtocolSessionAdapter(SessionWorkspaceState workspace)
             () => { transport.OutputReceived -= output; transport.Disconnected -= disconnected; });
         if (!transport.IsConnected)
         {
-            session.AppendTerminalOutput("\r\n[SSH connection closed]\r\n");
+            terminal.MarkDisconnected();
             session.RefreshSshState();
         }
     }

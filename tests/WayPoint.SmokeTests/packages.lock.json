@@ -123,6 +123,19 @@
         "resolved": "1.2.161",
         "contentHash": "OpHNacIumnkhaaX3ZlQ/TCR4YPOJvud2/PAOoWb6o+mIrLwIVA275I5wAgt4q/1O2VrJeDwR1qFQyqzG4lUArg=="
       },
+      "VirtualTerminal": {
+        "type": "Transitive",
+        "resolved": "1.12.0",
+        "contentHash": "upXZaXDMyMrJKJDTaXJshBZEESXQWuZ2ZSmjqUAT64kjyFmw5xkSlZ3xIziAVdKdWoUveepj1l3iBrgM1SMNew=="
+      },
+      "VirtualTerminal.WPF": {
+        "type": "Transitive",
+        "resolved": "1.12.0",
+        "contentHash": "xYLjFctl+EJLCSYwCIwr7N9kc++7jIepEGpXFnnrKAJVd94PE9k2Gs0HvTamVvK/9FXd/0w1edbygtyd61XrUg==",
+        "dependencies": {
+          "VirtualTerminal": "1.12.0"
+        }
+      },
       "Lemutec.RemoteViewing": {
         "type": "Project"
       },
@@ -141,7 +154,8 @@
           "Microsoft.Extensions.Primitives": "[10.0.16, )",
           "SSH.NET": "[2026.0.1, )",
           "System.Threading.RateLimiting": "[10.0.16, )",
-          "Velopack": "[1.2.161, )"
+          "Velopack": "[1.2.161, )",
+          "VirtualTerminal.WPF": "[1.12.0, )"
         }
       }
     },

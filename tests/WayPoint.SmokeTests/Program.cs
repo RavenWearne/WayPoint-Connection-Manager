@@ -485,6 +485,22 @@ var mutationExecution = await coordinator.ExecuteAsync(mutationGenerations.Curre
     selectId: mutationSelectionId, expandFolderId: mutationExpandId);
 Check(mutationExecution is { WorkspaceCurrent: true, RefreshSucceeded: true } && mutationWriter.Writes == 1 && mutationWriterFactoryCalls == 1 && mutationRefreshCalls == 1,
     "The SQL mutation coordinator delegates the write and publishes exactly one refresh for the active workspace");
+Guid duplicateCleanupBatch = Guid.NewGuid();
+var duplicateCleanupWriter = new FakeSqlWorkspaceMutationWriter { DeleteConnectionsBatchId = duplicateCleanupBatch };
+int duplicateCleanupRefreshes = 0;
+var duplicateCleanupCoordinator = new SqlWorkspaceMutationCoordinator(mutationContexts, mutationGenerations,
+    _ => duplicateCleanupWriter,
+    (_, _, _) => { duplicateCleanupRefreshes++; return Task.FromResult(true); });
+var duplicateCleanupTargets = new[]
+{
+    new ConnectionNode { Name = "Duplicate one", Protocol = "RDP", Host = "duplicate.example.test" },
+    new ConnectionNode { Name = "Duplicate two", Protocol = "SSH", Host = "duplicate.example.test" }
+};
+var duplicateCleanupResult = await duplicateCleanupCoordinator.ExecuteAsync(mutationGenerations.Current,
+    (writer, cancellationToken) => writer.DeleteConnectionsAsync(duplicateCleanupTargets, "smoke", cancellationToken));
+Check(duplicateCleanupResult is { Value: var value, WorkspaceCurrent: true, RefreshSucceeded: true } &&
+      value == duplicateCleanupBatch && duplicateCleanupWriter.Writes == 1 && duplicateCleanupRefreshes == 1,
+    "SQL duplicate cleanup delegates one targeted batch operation and refreshes the active tree after commit");
 
 int failedRefreshCalls = 0;
 var refreshFailureCoordinator = new SqlWorkspaceMutationCoordinator(mutationContexts, mutationGenerations,
@@ -2332,6 +2348,23 @@ Check(IsProtectedFile(Path.Combine(testDir, "recycle-connections.json.recycle.js
 Check(recycleVm.RestoreItem(firstRecycle.Id) && recycleVm.FindById(firstRecycle.Id) is not null, "An arbitrary recycled item restores to its source folder");
 var recycleRestart = new WorkspaceViewModel(Path.Combine(testDir, "recycle-connections.json"));
 Check(recycleRestart.RecycledItems.Single().Id == secondRecycle.Id, "Remaining Recycle Bin item persists across restart");
+var bulkRecyclePath = Path.Combine(testDir, "bulk-recycle-connections.json");
+var bulkRecycleVm = new WorkspaceViewModel(bulkRecyclePath);
+EnsureSampleConnectionsForTest(bulkRecycleVm);
+var bulkDuplicateRecords = FlattenNodes(bulkRecycleVm.AllRoots).Where(node => !node.IsFolder).Take(3).ToArray();
+Check(bulkDuplicateRecords.Length == 3, "Bulk duplicate removal fixture has enough connection records");
+bulkDuplicateRecords[1].Host = bulkDuplicateRecords[0].Host;
+bulkDuplicateRecords[2].Host = bulkDuplicateRecords[0].Host;
+int bulkRemovedCount = bulkRecycleVm.DeleteConnectionsToRecycleBin([bulkDuplicateRecords[1].Id, bulkDuplicateRecords[2].Id]);
+Check(bulkRemovedCount == 2 && bulkRecycleVm.FindById(bulkDuplicateRecords[0].Id) is not null &&
+      bulkRecycleVm.FindById(bulkDuplicateRecords[1].Id) is null && bulkRecycleVm.FindById(bulkDuplicateRecords[2].Id) is null &&
+      bulkRecycleVm.RecycledItems.Count == 2,
+    "Bulk local duplicate removal keeps the first record and moves each selected duplicate to the Recycle Bin in one save");
+var bulkRecycleRestart = new WorkspaceViewModel(bulkRecyclePath);
+Check(bulkRecycleRestart.RecycledItems.Count == 2 &&
+      bulkRecycleRestart.RecycledItems.Select(node => node.Id).ToHashSet().SetEquals([bulkDuplicateRecords[1].Id, bulkDuplicateRecords[2].Id]) &&
+      bulkRecycleRestart.RestoreItem(bulkDuplicateRecords[1].Id) && bulkRecycleRestart.FindById(bulkDuplicateRecords[1].Id) is not null,
+    "Bulk local duplicate removal persists across restart and individual duplicates remain restorable");
 var failedSavePath = Path.Combine(testDir, "failed-save-connections.json");
 var failedSaveWorkspace = new WorkspaceViewModel(failedSavePath);
 EnsureSampleConnectionsForTest(failedSaveWorkspace);
@@ -3907,6 +3940,51 @@ Check(MainWindow.FormatSqlImportSummary(new SqlConnectionImportResult(4, 2, 1)) 
       "Imported 4 connections; 2 existing connections skipped. Created 1 folder.",
     "SQL import confirmation reports imported, duplicate and created-folder counts clearly");
 
+var importPreviewPath = Path.Combine(testDir, "sql-import-preview.json");
+File.WriteAllText(importPreviewPath, System.Text.Json.JsonSerializer.Serialize(new object[]
+{
+    new { name = "Imported SSH", host = "ssh.example.test", username = "ops", protocol = "SSH" },
+    new { connectionName = "Fixed template host", waypointConnectionTemplate = "Linux fixed" },
+    new { name = "Invalid host type", host = 22, protocol = "SSH" }
+}));
+var importPreviewRows = WayPointConnectionImportFile.LoadForPreview(importPreviewPath);
+Check(importPreviewRows.Count == 3 && importPreviewRows[0].Record?.Name == "Imported SSH" &&
+      importPreviewRows[1].Record?.Host == "" && importPreviewRows[1].Record?.TemplateName == "Linux fixed" &&
+      importPreviewRows[2].Record is null && importPreviewRows[2].Issue?.Contains("wrong value type", StringComparison.OrdinalIgnoreCase) == true,
+    "SQL import preview retains valid manual and fixed-host template rows while reporting an invalid row in place");
+var duplicateScanKeep = new ConnectionNode { Name = "Primary desktop", Protocol = "RDP", Host = " app01.example.test " };
+var duplicateScanFolder = new ConnectionNode
+{
+    Name = "Linux",
+    Protocol = "Folder",
+    Children =
+    [
+        new ConnectionNode { Name = "App shell", Protocol = "SSH", Host = "APP01.EXAMPLE.TEST" },
+        new ConnectionNode { Name = "No hostname", Protocol = "RDP", Host = " " },
+        new ConnectionNode { Name = "Different server", Protocol = "RDP", Host = "app02.example.test" }
+    ]
+};
+var duplicateScanCandidates = ConnectionDuplicateScanner.Capture([duplicateScanKeep, duplicateScanFolder]);
+var duplicateScanGroups = ConnectionDuplicateScanner.FindDuplicates(duplicateScanCandidates);
+Check(duplicateScanCandidates.Count == 4 && duplicateScanGroups.Count == 1 &&
+      duplicateScanGroups[0].Host == "app01.example.test" && duplicateScanGroups[0].DuplicateCount == 1 &&
+      ReferenceEquals(duplicateScanGroups[0].Records[0].Node, duplicateScanKeep) &&
+      duplicateScanGroups[0].Records[1].Protocol == "SSH" && duplicateScanGroups[0].Records[1].FolderPath == "Linux",
+    "Duplicate checks group trimmed, case-insensitive hostnames across protocols and folders, keeping the first tree record");
+try { _ = WayPointConnectionImportFile.Load(importPreviewPath); throw new Exception("Strict SQL import load accepted an invalid row."); }
+catch (InvalidDataException) { }
+var sshImportIdentity = SqlImportIdentity.From(new ConnectionNode { Name = "Gateway", Protocol = "SSH", Host = "ssh.example.test", Username = "Ops" });
+var sshImportIdentityCaseChange = SqlImportIdentity.From(new ConnectionNode { Name = "gateway", Protocol = "ssh2", Host = "SSH.EXAMPLE.TEST", Username = "ops" });
+Check(!SqlImportIdentityComparer.Instance.Equals(sshImportIdentity, sshImportIdentityCaseChange),
+    "SQL import preview and writer preserve case sensitivity for SSH usernames");
+var rdpImportIdentity = SqlImportIdentity.From(new ConnectionNode { Name = "Desktop", Protocol = "RDP", Host = "rdp.example.test", Username = "Admin", RdpOptions = new RdpConnectionOptions("CORP") });
+var rdpImportIdentityCaseChange = SqlImportIdentity.From(new ConnectionNode { Name = "desktop", Protocol = "rdp", Host = "RDP.EXAMPLE.TEST", Username = "admin", Port = 3389, RdpOptions = new RdpConnectionOptions("corp") });
+Check(SqlImportIdentityComparer.Instance.Equals(rdpImportIdentity, rdpImportIdentityCaseChange),
+    "SQL import preview shares the writer's case-insensitive identity rules for RDP fields and domain");
+Check(MainWindow.FormatSqlImportSummary(new SqlConnectionImportResult(2, 0, 1), previewDuplicateCount: 3, invalidCount: 1) ==
+      "Imported 2 connections; 3 existing or duplicate connections skipped. 1 invalid record not imported. Created 1 folder.",
+    "SQL import summary combines preview skips, invalid rows, imported records and created folders");
+
 var largeStorePath = Path.Combine(testDir, "large-store.json");
 var largeImportPath = Path.Combine(testDir, "large-import.json");
 var largeFolder = new ConnectionNode { Name = "Fleet", Protocol = "Folder", Children = new(Enumerable.Range(0, 5000).Select(i => new ConnectionNode { Name = $"Node {i:D5}", Protocol = "SSH", Host = $"host-{i:D5}.example.test" })) };
@@ -4130,6 +4208,7 @@ sealed class FakeSqlWorkspaceMutationWriter : ISqlWorkspaceMutationWriter
     internal int Writes { get; private set; }
     internal Func<CancellationToken, Task>? BeforeWrite { get; set; }
     internal Exception? FailureAfterWrite { get; init; }
+    internal Guid DeleteConnectionsBatchId { get; init; } = Guid.NewGuid();
 
     public Task CreateWithCredentialsAsync(ConnectionNode node, ConnectionNode? parent, string actor,
         SqlCredentialWriteInput credentialInput, CancellationToken cancellationToken) => CompleteWriteAsync(cancellationToken);
@@ -4150,6 +4229,11 @@ sealed class FakeSqlWorkspaceMutationWriter : ISqlWorkspaceMutationWriter
     {
         await CompleteWriteAsync(cancellationToken);
         return Guid.NewGuid();
+    }
+    public async Task<Guid> DeleteConnectionsAsync(IReadOnlyList<ConnectionNode> connections, string actor, CancellationToken cancellationToken)
+    {
+        await CompleteWriteAsync(cancellationToken);
+        return DeleteConnectionsBatchId;
     }
     public async Task<int> RestoreAsync(SqlArchiveBatch archiveBatch, string actor, CancellationToken cancellationToken)
     {

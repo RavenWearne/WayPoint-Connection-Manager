@@ -31,10 +31,18 @@ $packageFolders = @($appAssets.packageFolders.PSObject.Properties | ForEach-Obje
 $sniLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "microsoft.data.sqlclient.sni.runtime\$sniPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 if (-not $sniLicenseSource) { throw "The license file for Microsoft.Data.SqlClient.SNI.runtime $sniPackageVersion was not found in the restored NuGet package cache." }
 Copy-Item -LiteralPath $sniLicenseSource -Destination (Join-Path $outputDirectory 'Microsoft.Data.SqlClient.SNI.LICENSE.txt')
-$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt', 'docs/USER_GUIDE.md')
+$terminalPackageVersion = [string]$appLock.dependencies.'net10.0-windows7.0'.VirtualTerminal.resolved
+if (-not $terminalPackageVersion) { throw 'The locked VirtualTerminal package version was not found.' }
+$terminalLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "virtualterminal\$terminalPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $terminalLicenseSource) { throw "The license file for VirtualTerminal $terminalPackageVersion was not found in the restored NuGet package cache." }
+$terminalLicenseDirectory = Join-Path $outputDirectory 'licenses'
+New-Item -ItemType Directory -Path $terminalLicenseDirectory -Force | Out-Null
+$terminalLicenseDestination = Join-Path $terminalLicenseDirectory 'VirtualTerminal-Apache-2.0.txt'
+Copy-Item -LiteralPath $terminalLicenseSource -Destination $terminalLicenseDestination
+$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt', 'licenses/VirtualTerminal-Apache-2.0.txt', 'docs/USER_GUIDE.md')
 $unexpected = @(Get-ChildItem -LiteralPath $outputDirectory -Force -Recurse | Where-Object {
     $relativePath = $_.FullName.Substring($outputDirectory.Length + 1).Replace('\', '/')
-    if ($_.PSIsContainer) { $relativePath -ne 'docs' } else { $relativePath -notin $allowed }
+    if ($_.PSIsContainer) { $relativePath -notin @('docs', 'licenses') } else { $relativePath -notin $allowed }
 })
 if ($unexpected.Count -gt 0) { throw 'Unexpected publish files; package was not created.' }
 foreach ($document in Get-ChildItem -LiteralPath $outputDirectory -Filter '*.md' -File -Recurse) {

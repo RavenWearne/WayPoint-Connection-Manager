@@ -9,6 +9,7 @@ public sealed class SshSession : IDisposable
 {
     private readonly SshClient client;
     private readonly ShellStream shell;
+    private readonly SemaphoreSlim shellWriteGate = new(1, 1);
     private readonly CancellationTokenSource readerStop = new();
     private readonly object readerGate = new();
     private Task readerTask = Task.CompletedTask;
@@ -173,7 +174,36 @@ public sealed class SshSession : IDisposable
             throw;
         }
     }
-    public Task SendAsync(string command, CancellationToken cancellationToken = default) => Task.Run(() => { cancellationToken.ThrowIfCancellationRequested(); shell.Write(command); shell.Flush(); }, cancellationToken);
+    public Task SendAsync(string command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return SendBytesAsync(Encoding.UTF8.GetBytes(command), cancellationToken);
+    }
+
+    internal async Task SendBytesAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await shellWriteGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) throw new IOException("The SSH shell is no longer connected.");
+            await shell.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+            await shell.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally { shellWriteGate.Release(); }
+    }
+
+    internal async Task ResizeTerminalAsync(ushort columns, ushort rows, CancellationToken cancellationToken = default)
+    {
+        if (columns == 0 || rows == 0) return;
+        await shellWriteGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) return;
+            shell.ChangeWindowSize(columns, rows, (uint)(columns * 8), (uint)(rows * 16));
+        }
+        finally { shellWriteGate.Release(); }
+    }
     private async Task ReadLoopAsync()
     {
         var buffer = new byte[2048];

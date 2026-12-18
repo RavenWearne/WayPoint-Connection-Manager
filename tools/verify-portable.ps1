@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PortableDocumentationSafety.ps1')
 Assert-WayPointDocumentationSafetyFixtures
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt', 'docs/USER_GUIDE.md')
+$allowed = @('WayPoint.ConnectionManager.exe', 'README.md', 'INSTALLATION.md', 'THIRD_PARTY_NOTICES.md', 'Microsoft.Data.SqlClient.SNI.LICENSE.txt', 'licenses/VirtualTerminal-Apache-2.0.txt', 'docs/USER_GUIDE.md')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $appAssetsPath = Join-Path $projectRoot 'src\WayPoint.App\obj\project.assets.json'
 $appLockPath = Join-Path $projectRoot 'src\WayPoint.App\packages.lock.json'
@@ -24,6 +24,14 @@ $publishedSniLicense = Join-Path $PublishDirectory 'Microsoft.Data.SqlClient.SNI
 if (-not (Test-Path -LiteralPath $publishedSniLicense -PathType Leaf)) { throw 'The published package is missing Microsoft.Data.SqlClient.SNI.LICENSE.txt.' }
 $expectedSniLicenseHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $sniLicenseSource).Hash
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $publishedSniLicense).Hash -ne $expectedSniLicenseHash) { throw 'The published SNI license differs from the locked NuGet package license.' }
+$terminalPackageVersion = [string]$appLock.dependencies.'net10.0-windows7.0'.VirtualTerminal.resolved
+if (-not $terminalPackageVersion) { throw 'The locked VirtualTerminal package version was not found.' }
+$terminalLicenseSource = $packageFolders | ForEach-Object { Join-Path $_ "virtualterminal\$terminalPackageVersion\LICENSE.txt" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $terminalLicenseSource) { throw "The license file for VirtualTerminal $terminalPackageVersion was not found in the restored NuGet package cache." }
+$publishedTerminalLicense = Join-Path $PublishDirectory 'licenses\VirtualTerminal-Apache-2.0.txt'
+if (-not (Test-Path -LiteralPath $publishedTerminalLicense -PathType Leaf)) { throw 'The published package is missing the VirtualTerminal Apache license.' }
+$expectedTerminalLicenseHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $terminalLicenseSource).Hash
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $publishedTerminalLicense).Hash -ne $expectedTerminalLicenseHash) { throw 'The published VirtualTerminal license differs from the locked NuGet package license.' }
 $zip = Get-Item -LiteralPath $ZipPath
 $sidecar = (Get-Content -LiteralPath "$($zip.FullName).sha256" -Raw).Trim()
 $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip.FullName).Hash
@@ -54,4 +62,4 @@ if ($metadata.ProductName -ne 'WayPoint Connection Manager') { throw 'Unexpected
 $fileVersion = [version]($metadata.FileVersion -replace '\+.*$', '')
 $expectedFileVersion = [version]::new($ExpectedVersion.Major, $ExpectedVersion.Minor, [Math]::Max(0, $ExpectedVersion.Build), [Math]::Max(0, $ExpectedVersion.Revision))
 if ($fileVersion -ne $expectedFileVersion) { throw "Executable file version $fileVersion does not match expected version $expectedFileVersion." }
-Write-Output "Verified $($allowed.Count) package entries, including the locked SNI license, published-file hashes, checksum, documentation and executable version $fileVersion`: $($zip.Name)"
+Write-Output "Verified $($allowed.Count) package entries, including the locked SNI and VirtualTerminal licenses, published-file hashes, checksum, documentation and executable version $fileVersion`: $($zip.Name)"

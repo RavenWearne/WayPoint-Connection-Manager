@@ -9,6 +9,7 @@
         <SolidColorBrush x:Key="PopupBrush" Color="#FF19263A" />
         <SolidColorBrush x:Key="TextBrush" Color="#FFF3F7FC" />
         <SolidColorBrush x:Key="MutedBrush" Color="#FFA9B8CC" />
+        <SolidColorBrush x:Key="WarningBrush" Color="#FFFFC66D" />
         <SolidColorBrush x:Key="BorderBrush" Color="#3C4D64" />
         <SolidColorBrush x:Key="DialogFrameBrush" Color="#FF49627F" />
         <SolidColorBrush x:Key="AccentBrush" Color="#FF32C4EE" />
@@ -18,6 +19,8 @@
         <SolidColorBrush x:Key="AccentButtonTextBrush" Color="#FF0D1522" />
         <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#FF32C4EE" />
         <SolidColorBrush x:Key="SelectionBrush" Color="#553776F6" />
+        <Color x:Key="TerminalBackgroundColor">#FF111B2B</Color>
+        <Color x:Key="TerminalForegroundColor">#FFF3F7FC</Color>
 
         <DropShadowEffect x:Key="PanelShadow" Color="#070D19" BlurRadius="24" ShadowDepth="5" Opacity="0.3" />
         <DropShadowEffect x:Key="DialogShadow" Color="#070D19" BlurRadius="24" ShadowDepth="5" Opacity="0.3" />

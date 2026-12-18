@@ -153,8 +153,8 @@ public partial class MainWindow
 
     private async Task ImportSqlConnectionsAsync(string path, Guid? destinationId)
     {
-        IReadOnlyList<WayPointImportRecord> records;
-        IReadOnlyList<SqlConnectionImportItem> items;
+        IReadOnlyList<WayPointImportPreviewRecord> sourceRows;
+        IReadOnlyList<SqlImportPreviewRow> previewRows;
         ConnectionNode? destination = destinationId.HasValue ? viewModel.FindById(destinationId.Value) : null;
         if (destinationId.HasValue && destination is not { IsFolder: true })
         {
@@ -163,8 +163,8 @@ public partial class MainWindow
         }
         try
         {
-            records = WayPointConnectionImportFile.Load(path);
-            items = BuildSqlConnectionImportItems(records, destination);
+            sourceRows = WayPointConnectionImportFile.LoadForPreview(path);
+            previewRows = BuildSqlConnectionImportPreview(sourceRows, destination);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or ArgumentException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
@@ -173,17 +173,15 @@ public partial class MainWindow
             return;
         }
 
-        bool containsPasswords = items.Any(item => !string.IsNullOrEmpty(item.Password));
+        bool containsPasswords = sourceRows.Any(row => !string.IsNullOrEmpty(row.Record?.Password));
         string target = destination is null ? "the SQL connection tree" : $"{viewModel.GetFolderDisplayPath(destination.Id)} and its specified subfolders";
-        string confirmation = $"Import {items.Count:N0} connection record{(items.Count == 1 ? "" : "s")} into {target}? Existing connections with the same name, protocol, host, port, username and (for RDP) domain will be skipped. The result will report the skipped count.";
-        if (containsPasswords)
-        {
-            confirmation += " Password values will be encrypted for SQL storage; the selected JSON file itself remains a credential-bearing file and should be kept private and removed when no longer needed.";
-            if (MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(sqlWorkspaceContexts.Current?.RootPassword))
-                confirmation += " This database still uses mRemoteNG's publicly known default key, which WayPoint will keep unchanged; anyone who knows that default can decrypt the stored passwords.";
-        }
-        if (WayPointMessageDialog.Show(this, confirmation, "Import hosted connections", MessageBoxButton.OKCancel,
-                containsPasswords ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        bool publicDefaultCredentialKey = containsPasswords && MRemoteNgSqlCredentialCrypto.IsPublicDefaultRootKey(sqlWorkspaceContexts.Current?.RootPassword);
+        var previewDialog = new SqlConnectionImportPreviewDialog(this, previewRows, target, containsPasswords, publicDefaultCredentialKey);
+        ApplyDialogFrame(previewDialog);
+        if (previewDialog.ShowDialog() != true) return;
+
+        IReadOnlyList<SqlConnectionImportItem> items = previewDialog.ReadyItems;
+        if (items.Count == 0) return;
 
         long generation = sqlWorkspaceGeneration.Current;
         string? firstPassword = items.FirstOrDefault(item => !string.IsNullOrEmpty(item.Password))?.Password;
@@ -205,7 +203,7 @@ public partial class MainWindow
             var mutation = await sqlWorkspaceMutations.ExecuteAsync(generation,
                 (writer, cancellationToken) => writer.ImportConnectionsAsync(items, destination, cancellationToken),
                 refreshOverride: (_, expectedGeneration) => RefreshSqlImportAndRevealAsync(items, destination?.Id, expectedGeneration));
-            string operation = FormatSqlImportSummary(mutation.Value);
+            string operation = FormatSqlImportSummary(mutation.Value, previewDialog.DuplicateCount, previewDialog.InvalidCount);
             if (!mutation.RefreshSucceeded)
             {
                 SuspendSqlWorkspaceAfterCommittedMutation(operation, generation);
@@ -216,7 +214,7 @@ public partial class MainWindow
         catch (SqlWorkspaceMutationRefreshException ex)
         {
             string operation = ex.CommittedValue is SqlConnectionImportResult committed
-                ? FormatSqlImportSummary(committed)
+                ? FormatSqlImportSummary(committed, previewDialog.DuplicateCount, previewDialog.InvalidCount)
                 : "SQL connection import";
             SuspendSqlWorkspaceAfterCommittedMutation(operation, generation, ex);
         }
@@ -245,54 +243,108 @@ public partial class MainWindow
         return sqlWorkspaceGeneration.IsCurrent(expectedGeneration);
     }
 
-    private IReadOnlyList<SqlConnectionImportItem> BuildSqlConnectionImportItems(IReadOnlyList<WayPointImportRecord> records, ConnectionNode? destination)
+    private IReadOnlyList<SqlImportPreviewRow> BuildSqlConnectionImportPreview(IReadOnlyList<WayPointImportPreviewRecord> sourceRows, ConnectionNode? destination)
     {
         var availableTemplates = templates.Load();
-        var imported = new List<SqlConnectionImportItem>(records.Count);
-        int row = 0;
-        foreach (var record in records)
+        var existingIdentities = FlattenImportConnections(viewModel.AllRoots)
+            .Select(SqlImportIdentity.From).ToHashSet(SqlImportIdentityComparer.Instance);
+        var importedIdentities = new Dictionary<SqlImportIdentity, int>(SqlImportIdentityComparer.Instance);
+        var preview = new List<SqlImportPreviewRow>(sourceRows.Count);
+        foreach (var sourceRow in sourceRows)
         {
-            row++;
-            var folderPath = WayPointConnectionImportFile.ParseFolderPath(record.FolderPath, row);
-            ConnectionNode node;
-            if (record.TemplateName is not null)
+            if (sourceRow.Issue is not null || sourceRow.Record is null)
             {
-                var matches = availableTemplates.Where(template => template.Name.Equals(record.TemplateName, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (matches.Length != 1)
-                    throw new InvalidDataException($"Import record {row} refers to a template that is not available: {record.TemplateName}.");
-                var template = matches[0];
-                var effectiveTemplate = template with
-                {
-                    HostMode = string.IsNullOrWhiteSpace(record.Host) ? template.HostMode : TemplateFieldMode.PromptRequired,
-                    UsernameMode = string.IsNullOrWhiteSpace(record.Username) ? template.UsernameMode : TemplateFieldMode.PromptOptional,
-                    PortMode = record.Port.HasValue ? TemplateFieldMode.PromptRequired : template.PortMode
-                };
-                var inheritanceFolder = FindExistingImportFolder(destination, folderPath);
-                node = viewModel.BuildConnectionFromTemplate(effectiveTemplate, inheritanceFolder?.Id, record.Name,
-                    record.Host, record.Username, record.Port);
+                preview.Add(new SqlImportPreviewRow(sourceRow.RowNumber, $"Record {sourceRow.RowNumber}", "", "", "", "—",
+                    SqlImportPreviewStatus.Invalid, sourceRow.Issue ?? "The row could not be read.", null));
+                continue;
             }
-            else
+
+            WayPointImportRecord record = sourceRow.Record;
+            string folderDisplay = string.IsNullOrWhiteSpace(record.FolderPath) ? "Root" : record.FolderPath.Replace('\\', '/');
+            try
             {
-                string protocol = LocalConnectionRepository.NormalizeProtocol(record.Protocol ?? settings.DefaultConnectionProtocol);
-                if (string.IsNullOrWhiteSpace(record.Host))
-                    throw new InvalidDataException($"Import record {row} needs a host because it does not select a template with a fixed host.");
-                node = new ConnectionNode
+                var folderPath = WayPointConnectionImportFile.ParseFolderPath(record.FolderPath, sourceRow.RowNumber);
+                ConnectionNode node;
+                if (record.TemplateName is not null)
                 {
-                    Name = record.Name,
-                    Protocol = protocol,
-                    Host = record.Host,
-                    Username = record.Username,
-                    Port = record.Port,
-                    InheritPort = !record.Port.HasValue,
-                    InheritUsername = string.IsNullOrWhiteSpace(record.Username),
-                    RdpOptions = new RdpConnectionOptions(),
-                    SshOptions = new SshConnectionOptions(),
-                    InheritSshOptions = protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase)
-                };
+                    var matches = availableTemplates.Where(template => template.Name.Equals(record.TemplateName, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    if (matches.Length != 1)
+                        throw new InvalidDataException($"Import record {sourceRow.RowNumber} refers to a template that is not available: {record.TemplateName}.");
+                    var template = matches[0];
+                    var effectiveTemplate = template with
+                    {
+                        HostMode = string.IsNullOrWhiteSpace(record.Host) ? template.HostMode : TemplateFieldMode.PromptRequired,
+                        UsernameMode = string.IsNullOrWhiteSpace(record.Username) ? template.UsernameMode : TemplateFieldMode.PromptOptional,
+                        PortMode = record.Port.HasValue ? TemplateFieldMode.PromptRequired : template.PortMode
+                    };
+                    var inheritanceFolder = FindExistingImportFolder(destination, folderPath);
+                    node = viewModel.BuildConnectionFromTemplate(effectiveTemplate, inheritanceFolder?.Id, record.Name,
+                        record.Host, record.Username, record.Port);
+                }
+                else
+                {
+                    string protocol = LocalConnectionRepository.NormalizeProtocol(record.Protocol ?? settings.DefaultConnectionProtocol);
+                    if (string.IsNullOrWhiteSpace(record.Host))
+                        throw new InvalidDataException($"Import record {sourceRow.RowNumber} needs a host because it does not select a template with a fixed host.");
+                    node = new ConnectionNode
+                    {
+                        Name = record.Name,
+                        Protocol = protocol,
+                        Host = record.Host,
+                        Username = record.Username,
+                        Port = record.Port,
+                        InheritPort = !record.Port.HasValue,
+                        InheritUsername = string.IsNullOrWhiteSpace(record.Username),
+                        RdpOptions = new RdpConnectionOptions(),
+                        SshOptions = new SshConnectionOptions(),
+                        InheritSshOptions = protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase)
+                    };
+                }
+
+                var item = new SqlConnectionImportItem(node, folderPath, record.Password);
+                var identity = SqlImportIdentity.From(node);
+                SqlImportPreviewStatus status;
+                string details;
+                if (existingIdentities.Contains(identity))
+                {
+                    status = SqlImportPreviewStatus.AlreadyExists;
+                    details = "A matching connection is already in the current SQL tree.";
+                }
+                else if (importedIdentities.TryGetValue(identity, out int firstRow))
+                {
+                    status = SqlImportPreviewStatus.DuplicateInFile;
+                    details = $"Matches import row {firstRow}.";
+                }
+                else
+                {
+                    status = SqlImportPreviewStatus.Ready;
+                    details = "Ready to import.";
+                    importedIdentities.Add(identity, sourceRow.RowNumber);
+                }
+
+                preview.Add(new SqlImportPreviewRow(sourceRow.RowNumber, node.Name, node.Protocol, node.Host, folderDisplay,
+                    string.IsNullOrEmpty(record.Password) ? "—" : "Included", status, details,
+                    status == SqlImportPreviewStatus.Ready ? item : null));
             }
-            imported.Add(new SqlConnectionImportItem(node, folderPath, record.Password));
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+            {
+                preview.Add(new SqlImportPreviewRow(sourceRow.RowNumber, record.Name, record.Protocol ?? "", record.Host,
+                    folderDisplay, string.IsNullOrEmpty(record.Password) ? "—" : "Included", SqlImportPreviewStatus.Invalid, ex.Message, null));
+            }
         }
-        return Array.AsReadOnly(imported.ToArray());
+        return Array.AsReadOnly(preview.ToArray());
+    }
+
+    private static IEnumerable<ConnectionNode> FlattenImportConnections(IEnumerable<ConnectionNode> roots)
+    {
+        foreach (ConnectionNode node in roots)
+        {
+            if (node.IsFolder)
+            {
+                foreach (ConnectionNode child in FlattenImportConnections(node.Children)) yield return child;
+            }
+            else yield return node;
+        }
     }
 
     private ConnectionNode? FindExistingImportFolder(ConnectionNode? destination, IReadOnlyList<string> folderPath)
@@ -308,9 +360,14 @@ public partial class MainWindow
         return current;
     }
 
-    internal static string FormatSqlImportSummary(SqlConnectionImportResult result)
+    internal static string FormatSqlImportSummary(SqlConnectionImportResult result, int previewDuplicateCount = 0, int invalidCount = 0)
     {
-        string summary = $"Imported {result.ImportedCount:N0} connection{(result.ImportedCount == 1 ? "" : "s")}; {result.SkippedDuplicateCount:N0} existing connection{(result.SkippedDuplicateCount == 1 ? "" : "s")} skipped.";
+        int skippedCount = result.SkippedDuplicateCount + previewDuplicateCount;
+        string skippedDescription = previewDuplicateCount == 0
+            ? $"{result.SkippedDuplicateCount:N0} existing connection{(result.SkippedDuplicateCount == 1 ? "" : "s")}"
+            : $"{skippedCount:N0} existing or duplicate connection{(skippedCount == 1 ? "" : "s")}";
+        string summary = $"Imported {result.ImportedCount:N0} connection{(result.ImportedCount == 1 ? "" : "s")}; {skippedDescription} skipped.";
+        if (invalidCount > 0) summary += $" {invalidCount:N0} invalid record{(invalidCount == 1 ? "" : "s")} not imported.";
         if (result.CreatedFolderCount > 0)
             summary += $" Created {result.CreatedFolderCount:N0} folder{(result.CreatedFolderCount == 1 ? "" : "s")}.";
         return summary;

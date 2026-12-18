@@ -42,6 +42,8 @@ public sealed class ConnectionSession : INotifyPropertyChanged
 
     public bool IsLiveSsh => LiveSshSession?.IsConnected == true;
     public bool HasSshSession => LiveSshSession is not null;
+    public bool IsSshSession => Protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase) || Protocol.Equals("SSH2", StringComparison.OrdinalIgnoreCase);
+    public bool IsTelnetSession => Protocol.Equals("TELNET", StringComparison.OrdinalIgnoreCase);
     public bool IsSshDisconnected => HasSshSession && !IsLiveSsh;
     public bool IsLiveTelnet => LiveTelnetSession?.IsConnected == true;
     public bool HasTelnetSession => LiveTelnetSession is not null;
@@ -116,6 +118,8 @@ public sealed class ConnectionSession : INotifyPropertyChanged
         set { if (rdpPreparationMessage == value) return; rdpPreparationMessage = value; Raise(); }
     }
     public SshSession? LiveSshSession { get; set; }
+    internal SshVirtualTerminalSession? SshTerminalSession { get; set; }
+    public object? SshTerminal => SshTerminalSession;
     public TelnetSession? LiveTelnetSession
     {
         get => liveTelnetSession;

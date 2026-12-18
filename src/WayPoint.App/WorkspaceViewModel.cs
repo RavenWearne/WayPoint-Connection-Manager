@@ -367,6 +367,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     {
         protocolSessions.Unbind(session);
         sessionWorkspace.Remove(session);
+        session.SshTerminalSession?.Dispose();
         session.LiveSshSession?.Dispose();
         session.LiveTelnetSession?.Dispose();
         session.LiveVncSession?.Dispose();
@@ -726,8 +727,11 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
     public void AddSshSession(ConnectionNode connection, SshSession ssh, string? sourceWorkspaceIdentity = null)
     {
         string origin = sourceWorkspaceIdentity ?? WorkspaceIdentity;
-        var session = new ConnectionSession(connection.Name, "SSH", connection.Host, connection.Id, origin) { LiveSshSession = ssh, TerminalOutput = "Connected securely." };
-        AttachSession(session, () => protocolSessions.BindSsh(session, ssh));
+        var terminal = new SshVirtualTerminalSession(ssh, Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher);
+        var session = new ConnectionSession(connection.Name, "SSH", connection.Host, connection.Id, origin)
+        { LiveSshSession = ssh, SshTerminalSession = terminal, TerminalOutput = "Connected securely." };
+        try { AttachSession(session, () => protocolSessions.BindSsh(session, ssh)); }
+        catch { terminal.Dispose(); throw; }
         RecordSessionUseSafely(connection, origin, "Connected SSH session");
     }
     public void AddTelnetSession(ConnectionNode connection, TelnetSession telnet, string host, int port, string? sourceWorkspaceIdentity = null)
@@ -1232,6 +1236,62 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         Refilter();
         Changed(nameof(RecycledItems));
         return true;
+    }
+    public int DeleteConnectionsToRecycleBin(IReadOnlyList<Guid> connectionIds)
+    {
+        ArgumentNullException.ThrowIfNull(connectionIds);
+        EnsureWorkspaceWritable();
+        if (connectionIds.Count is 0 or > SqlConnectionReader.MaximumConnectionCount)
+            throw new InvalidOperationException("The duplicate cleanup exceeds the safe item limit.");
+
+        var uniqueIds = new HashSet<Guid>(connectionIds);
+        if (uniqueIds.Count != connectionIds.Count || uniqueIds.Contains(Guid.Empty))
+            throw new InvalidDataException("Duplicate cleanup contains an invalid or repeated connection identifier.");
+
+        var targets = new List<(ConnectionNode Node, ConnectionNode? Parent, IList<ConnectionNode> Siblings, int Index)>(uniqueIds.Count);
+        foreach (Guid id in connectionIds)
+        {
+            var found = FindParent(roots, id, null);
+            if (found is null || found.Value.Node.IsFolder)
+                throw new InvalidOperationException("A connection selected for duplicate cleanup is no longer in the current workspace.");
+            var (node, parent) = found.Value;
+            IList<ConnectionNode> siblings = parent is null ? roots : parent.Children;
+            int index = siblings.IndexOf(node);
+            if (index < 0) throw new InvalidOperationException("A connection selected for duplicate cleanup is no longer in its original folder.");
+            targets.Add((node, parent, siblings, index));
+        }
+
+        ConnectionNode? previousSelection = Selected;
+        int recycleStart = recycleBin.Count;
+        try
+        {
+            foreach (var target in targets.OrderByDescending(target => target.Index))
+            {
+                if (!target.Siblings.Remove(target.Node))
+                    throw new InvalidOperationException("A connection changed while duplicate cleanup was preparing to save.");
+                recycleBin.Add((target.Node, target.Parent?.Id));
+            }
+            Persist();
+        }
+        catch
+        {
+            recycleBin.RemoveRange(recycleStart, recycleBin.Count - recycleStart);
+            foreach (var target in targets.OrderBy(target => target.Index))
+                if (!target.Siblings.Contains(target.Node))
+                    target.Siblings.Insert(Math.Min(target.Index, target.Siblings.Count), target.Node);
+            Selected = previousSelection;
+            Refilter();
+            Changed(nameof(RecycledItems));
+            throw;
+        }
+
+        foreach (var target in targets)
+            transientConnectionCredentials.Remove(WorkspaceIdentity, target.Node.Id);
+        Selected = previousSelection is not null && uniqueIds.Contains(previousSelection.Id) ? null : previousSelection;
+        Record("Deleted duplicate connections", $"{targets.Count} connections");
+        Refilter();
+        Changed(nameof(RecycledItems));
+        return targets.Count;
     }
     public bool RestoreLast()
     {

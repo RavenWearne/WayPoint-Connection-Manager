@@ -177,7 +177,7 @@ public sealed class SqlConnectionWriter
             foreach (var item in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var candidateIdentity = IdentityFor(item.Node);
+                var candidateIdentity = SqlImportIdentity.From(item.Node);
                 if (!duplicateKeys.Add(candidateIdentity))
                 {
                     skippedCount++;
@@ -257,14 +257,6 @@ public sealed class SqlConnectionWriter
         node.SqlRowVersion = version.ToArray();
         node.SqlWorkspaceIdentity = SqlWorkspaceKey.For(profile);
         return constantId;
-    }
-
-    private static SqlImportIdentity IdentityFor(ConnectionNode node)
-    {
-        string protocol = NormalizeImportProtocol(node.Protocol);
-        int port = node.Port ?? DefaultPort(protocol);
-        return new SqlImportIdentity(node.Name.Trim(), protocol, node.Host.Trim(), port, node.Username.Trim(),
-            protocol.Equals("RDP", StringComparison.OrdinalIgnoreCase) ? node.RdpOptions.Domain.Trim() : "");
     }
 
     private static bool ValidImportFolderName(string value) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= 256 &&
@@ -525,6 +517,63 @@ public sealed class SqlConnectionWriter
 
             await CommitAsync(transaction, cancellationToken).ConfigureAwait(false);
             return true;
+        }
+        catch { await RollbackAsync(transaction).ConfigureAwait(false); throw; }
+    }
+
+    /// <summary>Archives an explicit set of leaf connections atomically with rowversion checks.</summary>
+    internal async Task<Guid> DeleteConnectionsAsync(
+        IReadOnlyList<ConnectionNode> connections,
+        string actor,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connections);
+        if (connections.Count is 0 or > MaximumMutationSize)
+            throw new InvalidOperationException("The duplicate cleanup exceeds the safe item limit.");
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (ConnectionNode node in connections)
+        {
+            if (node is null || node.IsFolder) throw new InvalidDataException("Duplicate cleanup can only target connection records.");
+            RequireWorkspaceNode(profile, node);
+            RequireVersion(node);
+            if (!ids.Add(node.SqlConstantId!))
+                throw new InvalidDataException("Duplicate cleanup contains the same database record more than once.");
+        }
+
+        Guid batch = Guid.NewGuid();
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await LockAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            var columns = await ReadColumnsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            ValidateWriteSchema(columns);
+
+            foreach (ConnectionNode node in connections)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var current = await ReadCurrentNodeVersionAsync(connection, transaction, node.SqlConstantId!, cancellationToken).ConfigureAwait(false);
+                if (current is null || !current.Version.AsSpan().SequenceEqual(node.SqlRowVersion))
+                    throw new DBConcurrencyException("A connection changed or disappeared during duplicate cleanup. Refresh the tree and run the check again; no changes were committed.");
+
+                await using var delete = connection.CreateCommand();
+                delete.Transaction = transaction;
+                delete.CommandType = CommandType.StoredProcedure;
+                delete.CommandText = SqlMutationProcedureInstaller.DeleteProcedureName;
+                delete.CommandTimeout = 30;
+                delete.Parameters.Add(new SqlParameter("@ConstantId", SqlDbType.VarChar, 128) { Value = node.SqlConstantId! });
+                delete.Parameters.Add(new SqlParameter("@ExpectedVersion", SqlDbType.Binary, 8) { Value = node.SqlRowVersion! });
+                delete.Parameters.Add(new SqlParameter("@ArchiveBatchId", SqlDbType.UniqueIdentifier) { Value = batch });
+                try { await delete.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false); }
+                catch (SqlException ex) when (ex.Number is 51022 or 51023)
+                {
+                    throw new DBConcurrencyException("A duplicate connection changed or gained child rows before deletion. Refresh the tree and run the check again; no changes were committed.", ex);
+                }
+            }
+
+            await CommitAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return batch;
         }
         catch { await RollbackAsync(transaction).ConfigureAwait(false); throw; }
     }
@@ -1135,26 +1184,6 @@ public sealed class SqlConnectionWriter
         // exception.
         catch (Exception) { }
     }
-    private readonly record struct SqlImportIdentity(string Name, string Protocol, string Host, int Port, string Username, string Domain);
-    private sealed class SqlImportIdentityComparer : IEqualityComparer<SqlImportIdentity>
-    {
-        internal static SqlImportIdentityComparer Instance { get; } = new();
-        public bool Equals(SqlImportIdentity left, SqlImportIdentity right) =>
-            left.Port == right.Port &&
-            left.Name.Equals(right.Name, StringComparison.OrdinalIgnoreCase) &&
-            left.Protocol.Equals(right.Protocol, StringComparison.OrdinalIgnoreCase) &&
-            left.Host.Equals(right.Host, StringComparison.OrdinalIgnoreCase) &&
-            left.Username.Equals(right.Username, left.Protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase) ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) &&
-            left.Domain.Equals(right.Domain, StringComparison.OrdinalIgnoreCase);
-        public int GetHashCode(SqlImportIdentity value) => HashCode.Combine(
-            StringComparer.OrdinalIgnoreCase.GetHashCode(value.Name), StringComparer.OrdinalIgnoreCase.GetHashCode(value.Protocol),
-            StringComparer.OrdinalIgnoreCase.GetHashCode(value.Host), value.Port,
-            value.Protocol.Equals("SSH", StringComparison.OrdinalIgnoreCase)
-                ? StringComparer.Ordinal.GetHashCode(value.Username)
-                : StringComparer.OrdinalIgnoreCase.GetHashCode(value.Username),
-            StringComparer.OrdinalIgnoreCase.GetHashCode(value.Domain));
-    }
-
     private readonly record struct SqlImportFolderKey(string ParentId, string Name);
     private sealed class SqlImportFolderKeyComparer : IEqualityComparer<SqlImportFolderKey>
     {

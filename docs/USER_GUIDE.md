@@ -17,6 +17,8 @@ To add a saved connection, choose **New Connection**, select its protocol, enter
 - Folder defaults can provide inherited usernames, ports, and protocol settings for child connections.
 - Templates can store reusable, non-secret connection settings.
 
+Choose **Tools > Check for duplicate connections** to scan the full tree by hostname. WayPoint groups hostnames without regard to case or surrounding spaces, regardless of protocol, username, or folder. Review the results before deleting: the first connection listed for each hostname is kept, and the others are moved to the local Recycle Bin or SQL archive. Restore removed records from **View > Recycle bin**.
+
 ## Connecting to SQL Server
 
 Open **Settings > Database** and enter the server, database, and authentication details. Select **Test Connection**, then **Connect to DB**. You can choose to reconnect to that workspace on the next launch. For SQL authentication, enable secure password storage if you want WayPoint to reconnect without asking for the SQL password.
@@ -42,6 +44,8 @@ In a writable SQL workspace, open the hamburger navigation menu and choose **Fil
 
 Field names are case-insensitive; spaces and punctuation do not affect field matching. A template name is looked up in the current Windows user's saved templates. Values supplied in the file for connection name, hostname, username and port override corresponding template values; the template supplies the protocol and remaining settings. Without a template, a record needs a hostname and uses its optional `Protocol` value or the protocol selected in **Settings > Connection Defaults**.
 
+Before writing, WayPoint opens a preview with searchable and filterable rows. It marks records as ready, already in SQL, repeated within the file, or needing attention. Large imports use a virtualized grid, so WayPoint only draws the visible rows. Password values are never shown. Only ready rows are sent to SQL; concurrent changes are checked again by the transaction writer. Invalid rows are reported in the completion summary and can be corrected in the JSON and imported again.
+
 Tree directories are relative, accept `/` or `\\`, and create any missing folders. WayPoint reuses one unambiguous same-name folder under the same parent. A blank directory places the connection at the SQL tree root. A connection is considered already present when name, protocol, host, port and username match; RDP domain is included, and SSH usernames retain case sensitivity. Names, protocol, host and RDP usernames are compared without regard to case. Matches already in SQL and repeated within the file are skipped. Passwords are not part of the duplicate comparison, and skipped rows are never changed. WayPoint reports the skipped connection count. New folders and connections are inserted in one transaction; any failed insert rolls the complete batch back.
 
 The JSON file can contain plain-text passwords. Keep it protected and out of source control, then remove it after import. WayPoint encrypts imported SQL passwords with the database's currently authenticated connection-list key and does not rotate that key. A database using mRemoteNG's publicly known default key keeps that key's existing security limitation; key rotation is optional in **Settings > Database**. The import summary and diagnostics do not include password values.
@@ -64,7 +68,7 @@ Use **Export RDP and Login Details...** in an RDP connection's context menu to c
 
 On first SSH connection, WayPoint displays the server's SHA-256 fingerprint and asks whether to trust it. Choose **Yes** to save the key for this Windows user in `%USERPROFILE%\\.ssh\\known_hosts`, in OpenSSH format. You do not need to copy or enter the fingerprint; comparing it with a trusted source is an optional extra security check. Later connections check the saved key automatically. A changed or revoked key is blocked; verify a legitimate key change before updating the known_hosts entry. An optional explicit fingerprint pin remains available in connection properties.
 
-SSH output follows the newest lines automatically and handles the clear-screen control codes sent by the `clear` command. Select output and press **Ctrl+Shift+C** to copy it. Press **Ctrl+Shift+V** in the terminal area to paste into the command field, then press **Enter** to run it. VNC and Telnet do not encrypt their traffic; use them only on trusted networks or through a secure tunnel. Web connections open in your browser.
+SSH opens in an interactive VT terminal with scrollback, ANSI colors, screen clearing, full-screen terminal programs, and terminal-size updates when the WayPoint session is resized. Use **Ctrl+Shift+C** to copy a selection and **Ctrl+Shift+V** to paste. SSH host-key verification and credentials continue to use WayPoint's existing SSH.NET connection. Telnet retains its line-oriented input field. VNC and Telnet do not encrypt their traffic; use them only on trusted networks or through a secure tunnel. Web connections open in your browser.
 
 ## Credentials and backups
 

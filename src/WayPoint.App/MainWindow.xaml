@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:local="clr-namespace:WayPoint.App"
+        xmlns:vt="clr-namespace:VirtualTerminal;assembly=VirtualTerminal.WPF"
         Title="WayPoint Connection Manager" Icon="Assets/waypoint.ico" Width="1320" Height="800"
         MinWidth="780" MinHeight="500" Background="{DynamicResource BackgroundBrush}"
         FontFamily="Segoe UI Variable, Segoe UI" FontSize="13" WindowStyle="None" ResizeMode="CanResize"
@@ -144,6 +145,7 @@
                     <MenuItem Header="Reset layout" Click="ResetLayout_Click" />
                 </MenuItem>
                 <MenuItem Header="_Tools">
+                    <MenuItem x:Name="CheckDuplicateConnectionsMenuItem" Header="Check for duplicate connections" Click="CheckDuplicateConnections_Click" />
                     <MenuItem Header="Remote Desktop environment check…" Click="RdpEnvironmentDiagnostics_Click" />
                 </MenuItem>
                 <MenuItem Header="_Help">
@@ -366,9 +368,23 @@
                                                 Visibility="{Binding IsTerminalDisconnected, Converter={StaticResource BooleanVisibility}}">
                                             <TextBlock Text="{Binding TerminalDisconnectedText}" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
                                         </Border>
-                                        <TextBox Grid.Row="1" Text="{Binding TerminalOutput}" TextChanged="TerminalOutput_TextChanged" AutomationProperties.Name="Terminal output" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                                                 FontFamily="Cascadia Code, Consolas" Background="{DynamicResource BackgroundBrush}" BorderThickness="0" Padding="18" />
-                                        <TextBox x:Name="TerminalInput" Grid.Row="2" KeyDown="TerminalInput_KeyDown" IsEnabled="{Binding IsLiveTerminal}" AutomationProperties.Name="Terminal input" ToolTip="Type a line and press Enter · Ctrl+Shift+V pastes from the clipboard; select output and press Ctrl+Shift+C to copy" Margin="12" />
+                                        <vt:TerminalControl Grid.Row="1" Session="{Binding SshTerminal}" IsEnabled="{Binding IsLiveSsh}"
+                                                            Visibility="{Binding IsSshSession, Converter={StaticResource BooleanVisibility}}"
+                                                            AllowDirectInput="True" ScreenBackground="{DynamicResource TerminalBackgroundColor}"
+                                                            ScreenForeground="{DynamicResource TerminalForegroundColor}" ScrollbackLines="5000"
+                                                            FontFamily="Cascadia Mono, Cascadia Code, Consolas" FontSize="14"
+                                                            Background="{DynamicResource BackgroundBrush}" AutomationProperties.Name="SSH terminal">
+                                            <vt:TerminalControl.InputBindings>
+                                                <KeyBinding Key="C" Modifiers="Control,Shift" Command="{x:Static vt:TerminalControl.CopyCommand}" />
+                                                <KeyBinding Key="V" Modifiers="Control,Shift" Command="{x:Static vt:TerminalControl.PasteCommand}" />
+                                            </vt:TerminalControl.InputBindings>
+                                        </vt:TerminalControl>
+                                        <TextBox Grid.Row="1" Text="{Binding TerminalOutput}" TextChanged="TerminalOutput_TextChanged" AutomationProperties.Name="Telnet output"
+                                                 Visibility="{Binding IsTelnetSession, Converter={StaticResource BooleanVisibility}}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                                 FontFamily="Cascadia Mono, Consolas" Background="{DynamicResource BackgroundBrush}" BorderThickness="0" Padding="18" />
+                                        <TextBox x:Name="TerminalInput" Grid.Row="2" KeyDown="TerminalInput_KeyDown" IsEnabled="{Binding IsLiveTelnet}"
+                                                 Visibility="{Binding IsTelnetSession, Converter={StaticResource BooleanVisibility}}" AutomationProperties.Name="Telnet terminal input"
+                                                 ToolTip="Type a line and press Enter; Ctrl+Shift+V pastes from the clipboard; select output and press Ctrl+Shift+C to copy" Margin="12" />
                                     </Grid>
                                 </Grid>
                             </DataTemplate>

@@ -81,28 +81,55 @@ public partial class MainWindow
                     WayPointMessageDialog.Show(dialog, "The SSH session connected, but the credential preference could not be saved.", "Credential storage", MessageBoxButton.OK, MessageBoxImage.Warning);
                 if (openInWindow)
                 {
-                    var terminal = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                        FontFamily = new FontFamily("Cascadia Code, Consolas"), Background = (Brush)FindResource("BackgroundBrush"), BorderThickness = new Thickness(0), Padding = new Thickness(18), Text = "Connected securely." };
-                    terminal.TextChanged += TerminalOutput_TextChanged;
-                    var input = new TextBox { Margin = new Thickness(12), ToolTip = "Type a command and press Enter. Ctrl+Shift+V pastes from the clipboard; select output and press Ctrl+Shift+C to copy." };
-                    var terminalBuffer = new SshTerminalOutputBuffer();
-                    terminalBuffer.Replace(terminal.Text);
-                    var terminalPump = new TerminalOutputPump(text =>
+                    var terminalSession = new SshVirtualTerminalSession(session, Dispatcher);
+                    var terminal = new VirtualTerminal.TerminalControl
                     {
-                        terminal.Text = terminalBuffer.Append(text);
-                    }, Dispatcher);
+                        Session = terminalSession,
+                        AllowDirectInput = true,
+                        ScrollbackLines = 5000,
+                        FontFamily = new FontFamily("Cascadia Mono, Cascadia Code, Consolas"),
+                        FontSize = 14
+                    };
+                    terminal.SetResourceReference(VirtualTerminal.TerminalControl.ScreenBackgroundProperty, "TerminalBackgroundColor");
+                    terminal.SetResourceReference(VirtualTerminal.TerminalControl.ScreenForegroundProperty, "TerminalForegroundColor");
+                    terminal.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "BackgroundBrush");
+                    AutomationProperties.SetName(terminal, "SSH terminal");
+                    terminal.InputBindings.Add(new KeyBinding(VirtualTerminal.TerminalControl.CopyCommand,
+                        new KeyGesture(Key.C, ModifierKeys.Control | ModifierKeys.Shift)));
+                    terminal.InputBindings.Add(new KeyBinding(VirtualTerminal.TerminalControl.PasteCommand,
+                        new KeyGesture(Key.V, ModifierKeys.Control | ModifierKeys.Shift)));
+                    var detachedLayout = new Grid();
+                    detachedLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    detachedLayout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+                    var detachedBanner = new Border
+                    {
+                        Padding = new Thickness(14, 7, 14, 7),
+                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        Visibility = Visibility.Collapsed
+                    };
+                    detachedBanner.SetResourceReference(BackgroundProperty, "PanelBrush");
+                    detachedBanner.SetResourceReference(BorderBrushProperty, "BorderBrush");
+                    var detachedStatus = new TextBlock { Text = "SSH connection closed · reconnect to start a new session", FontSize = 12 };
+                    detachedStatus.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+                    detachedBanner.Child = detachedStatus;
+                    Grid.SetRow(detachedBanner, 0);
+                    Grid.SetRow(terminal, 1);
+                    detachedLayout.Children.Add(detachedBanner);
+                    detachedLayout.Children.Add(terminal);
+                    var terminalPump = new TerminalOutputPump(terminalSession.FeedOutput, Dispatcher);
                     Action<string> outputHandler = terminalPump.Append;
                     Action disconnectedHandler = () => Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        terminalBuffer.Append("\r\n[SSH connection closed]\r\n");
-                        terminal.Text = terminalBuffer.Text;
-                        input.IsEnabled = false;
+                        terminalSession.MarkDisconnected();
+                        terminal.AllowDirectInput = false;
+                        detachedBanner.Visibility = Visibility.Visible;
                     }));
                     var detachedCleanup = new DetachedSessionResourceCleanup(
                         exception => DiagnosticLog.Write("Detached SSH session cleanup failed", exception),
                         () => session.OutputReceived -= outputHandler,
                         () => session.Disconnected -= disconnectedHandler,
                         terminalPump.Dispose,
+                        terminalSession.Dispose,
                         session.Dispose);
                     try
                     {
@@ -110,23 +137,11 @@ public partial class MainWindow
                         session.OutputReceived += outputHandler;
                         if (!session.IsConnected)
                         {
-                            terminalBuffer.Append("\r\n[SSH connection closed]\r\n");
-                            terminal.Text = terminalBuffer.Text;
-                            input.IsEnabled = false;
+                            terminalSession.MarkDisconnected();
+                            terminal.AllowDirectInput = false;
+                            detachedBanner.Visibility = Visibility.Visible;
                         }
-                        var layout = new DockPanel();
-                        layout.PreviewKeyDown += (_, keyEvent) => HandleTerminalClipboardShortcut(keyEvent, terminal, input);
-                        DockPanel.SetDock(input, Dock.Bottom);
-                        layout.Children.Add(input); layout.Children.Add(terminal);
-                        input.KeyDown += async (_, keyEvent) =>
-                        {
-                            if (keyEvent.Key != Key.Enter) return;
-                            keyEvent.Handled = true;
-                            string command = input.Text; input.Clear();
-                            try { await session.SendAsync(command + "\r"); }
-                            catch (Exception ex) { DiagnosticLog.Write("SSH input failed", ex); }
-                        };
-                        var window = CreateDetachedSessionWindow($"{node.Name} · {node.Host}", layout, node, sourceWorkspaceIdentity);
+                        var window = CreateDetachedSessionWindow($"{node.Name} · {node.Host}", detachedLayout, node, sourceWorkspaceIdentity);
                         window.Closed += (_, _) => detachedCleanup.Dispose();
                         ShowDetachedSessionWindow(window);
                     }

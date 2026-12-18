@@ -323,6 +323,17 @@ public partial class MainWindow
             Text = node.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
             MinHeight = 120, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
+        foreach (TextBox field in new[]
+        {
+            name, host, rdpDomain, rdpWidth, rdpHeight, gatewayHost, gatewayUsername, gatewayDomain,
+            port, username, hostKey, sshTimeout, sshKeepAlive, sshTerminalType, sshColumns, sshRows, notes
+        })
+        {
+            field.TextAlignment = TextAlignment.Left;
+            field.HorizontalContentAlignment = HorizontalAlignment.Left;
+            field.Padding = new Thickness(6, 4, 6, 4);
+        }
+        notes.VerticalContentAlignment = VerticalAlignment.Top;
         bool dirty = false;
         bool saved = false;
         bool saving = false;
@@ -404,7 +415,7 @@ public partial class MainWindow
         var general = CreatePropertiesGrid();
         AddPropertyField(general, 0, "Name", name);
         AddPropertyField(general, 1, "Protocol", protocol);
-        AddPropertyField(general, 2, "Host", host);
+        AddPropertyField(general, 2, "Hostname", host);
         AddPropertyField(general, 3, "Folder", folderPath);
         tabs.Items.Add(new TabItem { Header = "General", Content = general });
 

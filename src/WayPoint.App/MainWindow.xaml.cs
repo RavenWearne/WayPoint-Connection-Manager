@@ -70,6 +70,7 @@ public partial class MainWindow : Window
                 var value when value.StartsWith("Database diagnostics", StringComparison.OrdinalIgnoreCase) => "\uE9CE",
                 var value when value.StartsWith("Test database", StringComparison.OrdinalIgnoreCase) => "\uE9D9",
                 var value when value.StartsWith("Remote Desktop environment", StringComparison.OrdinalIgnoreCase) => "\uE7F4",
+                var value when value.StartsWith("Check for duplicate connections", StringComparison.OrdinalIgnoreCase) => "\uE8E6",
                 var value when value.StartsWith("Database", StringComparison.OrdinalIgnoreCase) => "\uE80A",
                 var value when value.StartsWith("Import", StringComparison.OrdinalIgnoreCase) => "\uE8B5",
                 var value when value.StartsWith("Export", StringComparison.OrdinalIgnoreCase) => "\uE8B6",
@@ -2049,6 +2050,9 @@ public partial class MainWindow : Window
         workspaceSurface.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(light ? "#FFF1F5FA" : "#FF111B2A"), 0.62));
         workspaceSurface.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(light ? "#FFF3F7FB" : "#FF14243A"), 1));
         Application.Current.Resources["WorkspaceBrush"] = workspaceSurface;
+        Application.Current.Resources["TerminalBackgroundColor"] = (Color)ColorConverter.ConvertFromString(light ? "#FFF9FBFE" : "#FF111B2B");
+        Application.Current.Resources["TerminalForegroundColor"] = (Color)ColorConverter.ConvertFromString(light ? ThemePalette.GetTextHex(true) : ThemePalette.GetTextHex(false));
+        Application.Current.Resources["WarningBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(light ? "#FF8E5600" : "#FFFFC66D"));
         Application.Current.Resources["DialogSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(light ? "#F2F6F9FD" : "#E6192435"));
         Application.Current.Resources["PopupBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(light ? "#FFFCFDFF" : "#FF172335"));
         Application.Current.Resources["DialogFrameBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(light ? "#FFB9C8D9" : "#FF49627F"));
