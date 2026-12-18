@@ -2,7 +2,7 @@
 
 ## Current source
 
-WayPoint 0.2.3 is the current stable release. It consolidates the compact hamburger ribbon, SQL/mRemoteNG migration and import workflows, multi-user tree refresh, RDP features, and SSH first-use trust plus terminal auto-follow, clear and clipboard shortcuts. Source, portable, installer and updater assets include SHA-256 sidecars. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
+WayPoint 0.2.4 is the current stable release. It adds an import preview, interactive SSH terminal, duplicate-hostname review and aligned connection properties to the SQL/mRemoteNG workspace, multi-user tree refresh, RDP workflows and SSH first-use trust. Source, portable, installer and updater assets include SHA-256 sidecars. Azure, hosted CI, and Windows endpoint/display checks remain owner-side validation items.
 
 ## Implemented
 

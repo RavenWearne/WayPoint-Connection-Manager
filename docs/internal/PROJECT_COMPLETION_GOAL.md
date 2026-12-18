@@ -2,7 +2,7 @@
 
 ## Goal
 
-WayPoint 0.2.3 source, portable and installer packages are published. This consolidated release includes the compact hamburger ribbon, SQL/mRemoteNG migration and import workflows, multi-user tree refresh, RDP features, and SSH host-key trust plus terminal usability updates. Remaining validation gates require the owner's Azure, live SSH, Windows display and installer environments; no production service or live remote endpoint was used for this release.
+WayPoint 0.2.4 source, portable and installer packages are published. This release adds a reviewable JSON import preview, interactive SSH terminal, duplicate-hostname review and connection-properties alignment. Remaining validation gates require the owner’s Azure, live SSH, Windows display and installer environments; no production service or live remote endpoint was used for this release.
 
 ## 1. Establish one accurate project status
 

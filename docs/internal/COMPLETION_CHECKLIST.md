@@ -1,6 +1,6 @@
 # WayPoint completion checklist
 
-## Unreleased work (not packaged)
+## Included in source 0.2.4
 
 - [x] Add a searchable, status-filterable, row-virtualized SQL import preview with ready, existing, duplicate-in-file and invalid states. Hide password values, import only ready rows, and recheck identity in the existing serializable SQL transaction.
 - [x] Share duplicate-identity normalization between preview and writer; preserve SSH username case sensitivity and include RDP domain. Add smoke coverage for row-level parse errors, fixed-host templates, identity rules and final counts.
@@ -13,16 +13,22 @@
 - [ ] Manually verify the duplicate-check progress/results dialogs and property-field alignment in light and dark themes, then test recoverable SQL duplicate cleanup on an isolated prepared database.
 - [ ] Manually verify interactive full-screen SSH programs, clipboard shortcuts and resize behavior against an owner-approved SSH test host. No live host was used during this implementation.
 
-## Current source 0.2.3
+## Current source 0.2.4
+
+- [x] Consolidate the import preview, interactive SSH terminal, duplicate-hostname review and connection-properties alignment into the 0.2.4 release summary.
+- [x] Update the application version, installation/download links and release documentation for 0.2.4.
+- [x] Restore locked dependencies and build Release with zero warnings or errors.
+- [x] Build and verify the 0.2.4 portable ZIP against the packaging script allowlist, locked dependency licenses, bundled documentation, checksum and executable version 0.2.4.0.
+- [x] Build the unsigned per-user installer and Velopack full package/feed; generate SHA-256 sidecars for every distributed asset.
+- [x] Create the 0.2.4 source archive and publish the stable GitHub release with source, portable, installer and updater assets. All 18 release assets have SHA-256 sidecars.
+- [ ] Manually verify duplicate-check dialogs and property alignment in light and dark themes; test recoverable SQL duplicate cleanup on an isolated prepared database and SSH behavior against an approved test host. Azure multi-user, Windows display and installer install/uninstall checks remain owner-side validation.
+
+## Historical source 0.2.3
 
 - [x] Consolidate the compact hamburger ribbon, SQL/mRemoteNG workspace and import workflows, multi-user tree refresh, and SSH first-use trust into the 0.2.3 release summary.
 - [x] Make SSH terminal output follow new lines, process ANSI clear-screen sequences, and support Ctrl+Shift+C copy / Ctrl+Shift+V paste in docked and detached sessions.
-- [x] Update the application version, installation/download links and release documentation for 0.2.3.
-- [x] Restore locked dependencies, build Release with zero warnings or errors, and pass the workspace smoke suite. The dangling-symlink subcase was skipped because Windows denied symlink creation.
-- [x] Build and verify the 0.2.3 portable ZIP: six-file allowlist, exact locked SNI license, published-file hashes, documentation, checksum and executable version 0.2.3.0.
-- [x] Build the unsigned per-user installer and Velopack full package/feed; generate SHA-256 sidecars for every distributed asset.
-- [x] Create the 0.2.3 source archive and publish the stable GitHub release with source, portable, installer and updater assets. All 18 release assets have SHA-256 sidecars.
-- [ ] Validate new SSH terminal behavior against a live SSH endpoint; Azure multi-user, Windows display and installer install/uninstall checks remain owner-side validation.
+- [x] Publish stable source, portable, installer and updater assets with SHA-256 sidecars: https://github.com/RavenWearne/WayPoint-Connection-Manager/releases/tag/v0.2.3.
+- [ ] Validate live SSH, Azure multi-user, Windows display and installer install/uninstall workflows.
 
 ## Historical source 0.2.2
 
